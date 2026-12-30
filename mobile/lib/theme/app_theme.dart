@@ -171,7 +171,7 @@ abstract final class AppTheme {
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.white,
-        selectedItemColor: AppColors.primary,
+        selectedItemColor: AppColors.brightPurple,
         unselectedItemColor: AppColors.text,
         showSelectedLabels: true,
         showUnselectedLabels: true,

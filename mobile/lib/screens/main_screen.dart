@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/auth_provider.dart';
+import '../../providers/beranda_provider.dart';
+import '../../services/api_service.dart';
+import '../../theme/app_theme.dart';
+import 'beranda/beranda_screen.dart';
+
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  int _index = 0;
+  late final BerandaProvider _berandaProvider;
+
+  @override
+  void initState() {
+    super.initState();
+    _berandaProvider = BerandaProvider(api: context.read<ApiService>());
+    _berandaProvider.load();
+  }
+
+  @override
+  void dispose() {
+    _berandaProvider.dispose();
+    super.dispose();
+  }
+
+  void _showComingSoon(String label) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$label segera hadir')),
+    );
+  }
+
+  static const List<String> _labels = [
+    'Beranda',
+    'Ruangan',
+    'MeeFood',
+    'Tiket',
+    'Profil',
+  ];
+
+  static const List<IconData> _icons = [
+    Icons.home_outlined,
+    Icons.meeting_room_outlined,
+    Icons.restaurant_menu_outlined,
+    Icons.confirmation_number_outlined,
+    Icons.person_outline,
+  ];
+
+  Widget _comingSoon(String label) {
+    return Center(
+      child: Text(
+        '$label segera hadir',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontFamily: 'Gilroy',
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: AppColors.text,
+        ),
+      ),
+    );
+  }
+
+  Widget _profil() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppTheme.edgePadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Profil segera hadir',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Gilroy',
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: 24),
+            OutlinedButton.icon(
+              onPressed: () => context.read<AuthProvider>().logout(),
+              icon: const Icon(Icons.logout_outlined, size: 18),
+              label: const Text('Keluar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _body(int index) {
+    if (index == 0) {
+      return BerandaScreen(
+        onSwitchTab: (value) => setState(() => _index = value),
+        onComingSoon: () => _showComingSoon('Halaman ini'),
+      );
+    }
+    if (index == 4) return _profil();
+    return _comingSoon(_labels[index]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider<BerandaProvider>.value(
+      value: _berandaProvider,
+      child: Scaffold(
+        backgroundColor: AppColors.thinPurple,
+        body: SafeArea(child: _body(_index)),
+        bottomNavigationBar: BottomNavigationBar(
+          backgroundColor: AppColors.white,
+          elevation: 0,
+          type: BottomNavigationBarType.fixed,
+          currentIndex: _index,
+          onTap: (value) => setState(() => _index = value),
+          selectedItemColor: AppColors.brightPurple,
+          unselectedItemColor: AppColors.text,
+          showSelectedLabels: true,
+          showUnselectedLabels: true,
+          selectedLabelStyle: const TextStyle(
+            fontFamily: 'Gilroy',
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontFamily: 'Gilroy',
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+          ),
+          items: List.generate(
+            _labels.length,
+            (i) => BottomNavigationBarItem(
+              icon: Icon(_icons[i], size: 22),
+              label: _labels[i],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

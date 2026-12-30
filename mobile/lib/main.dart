@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'providers/auth_provider.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/main_screen.dart';
 import 'services/api_service.dart';
 import 'theme/app_theme.dart';
 
@@ -34,9 +35,7 @@ class MeethinkApp extends StatelessWidget {
       home: Consumer<AuthProvider>(
         builder: (context, auth, _) {
           if (auth.status == AuthStatus.authenticated) {
-            return const Scaffold(
-              body: Center(child: Text('Beranda segera hadir')),
-            );
+            return const MainScreen();
           }
           if (auth.status == AuthStatus.unknown) {
             return const Scaffold(
