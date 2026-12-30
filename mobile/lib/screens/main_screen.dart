@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import 'beranda/beranda_screen.dart';
 import 'ruangan/detail_pesanan_screen.dart';
 import 'ruangan/detail_ruangan_screen.dart';
+import 'ruangan/metode_pembayaran_screen.dart';
 import 'ruangan/ruangan_screen.dart';
 import 'ruangan/tinjauan_pesanan_screen.dart';
 
@@ -24,10 +25,17 @@ class _MainScreenState extends State<MainScreen> {
   late final BerandaProvider _berandaProvider;
   late final RuanganProvider _ruanganProvider;
   final Map<String, TinjauanPesananResult> _pendingBookings = {};
+  final Map<String, PembayaranChargeInfo> _pendingPayments = {};
 
   String _bookingDraftKey(DetailPesananResult pesanan) =>
       '${pesanan.room.id}|${pesanan.date}|${pesanan.startTime}|'
       '${pesanan.endTime}|${pesanan.selectedSeat ?? ''}';
+
+  void _clearDraftAndPopToRoot(String draftKey, String bookingId) {
+    _pendingBookings.remove(draftKey);
+    _pendingPayments.remove(bookingId);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
 
   @override
   void initState() {
@@ -139,9 +147,27 @@ class _MainScreenState extends State<MainScreen> {
                             onBookingCreated: (created) {
                               _pendingBookings[draftKey] = created;
                             },
-                            onLanjutkan: (_) => _showComingSoon(
-                              'Metode pembayaran',
+                            onLanjutkan: (tinjauan) => Navigator.of(
                               tinjauanContext,
+                            ).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => MetodePembayaranScreen(
+                                  pesanan: tinjauan,
+                                  initialPaymentInfo:
+                                      _pendingPayments[tinjauan.bookingId],
+                                  onPaymentUpdated: (info) {
+                                    _pendingPayments[tinjauan.bookingId] = info;
+                                  },
+                                  onSuccess: () => _clearDraftAndPopToRoot(
+                                    draftKey,
+                                    tinjauan.bookingId,
+                                  ),
+                                  onExpired: () => _clearDraftAndPopToRoot(
+                                    draftKey,
+                                    tinjauan.bookingId,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),

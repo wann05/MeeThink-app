@@ -176,6 +176,11 @@ class ApiService {
     );
     if (first.statusCode != 401) return _decodeMap(first);
 
+    final code = _tryParseMap(first)?['code']?.toString() ?? '';
+    if (code.startsWith('MIDTRANS_')) {
+      return _decodeMap(first);
+    }
+
     final token = await refreshOnce();
     final retry = await _send(
       method,

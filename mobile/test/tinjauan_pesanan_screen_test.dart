@@ -12,6 +12,7 @@ import 'package:mobile/models/ruangan.dart';
 import 'package:mobile/providers/auth_provider.dart';
 import 'package:mobile/screens/main_screen.dart';
 import 'package:mobile/screens/ruangan/detail_pesanan_screen.dart';
+import 'package:mobile/screens/ruangan/metode_pembayaran_screen.dart';
 import 'package:mobile/screens/ruangan/tinjauan_pesanan_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/theme/app_theme.dart';
@@ -382,6 +383,9 @@ void main() {
       if (request.url.path.endsWith('/catatan-reservasi')) {
         return http.Response(jsonEncode({'data': {}}), 200);
       }
+      if (request.url.path.endsWith('/pembayaran/metode')) {
+        return http.Response(jsonEncode({'data': []}), 200);
+      }
       if (request.url.path.endsWith('/reservasi') && request.method == 'POST') {
         postCount++;
         return http.Response(
@@ -429,24 +433,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TinjauanPesananScreen), findsOneWidget);
 
-    // 1st submit -> creates booking-1
+    // 1st submit -> creates booking-1 and opens MetodePembayaranScreen
     await _tapVisible(
       tester,
       find.widgetWithText(FilledButton, 'Pilih Metode Bayar'),
     );
     await tester.pumpAndSettle();
     expect(postCount, 1);
-    expect(find.text('Metode pembayaran segera hadir'), findsOneWidget);
+    expect(find.byType(MetodePembayaranScreen), findsOneWidget);
 
-    // Press again while staying on TinjauanPesananScreen -> still 1 POST
+    // Go back to Tinjauan and press again -> still 1 POST
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(TinjauanPesananScreen), findsOneWidget);
+
     await _tapVisible(
       tester,
       find.widgetWithText(FilledButton, 'Pilih Metode Bayar'),
     );
     await tester.pumpAndSettle();
     expect(postCount, 1);
+    expect(find.byType(MetodePembayaranScreen), findsOneWidget);
 
     // Go back to DetailPesananScreen, keep SAME order, return to Tinjauan and press again -> STILL 1 POST!
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(DetailPesananScreen), findsOneWidget);
@@ -461,8 +472,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(postCount, 1);
+    expect(find.byType(MetodePembayaranScreen), findsOneWidget);
 
     // Go back to DetailPesananScreen, CHANGE seat to B1 -> different order -> creates booking-2!
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _tapVisible(tester, find.text('B1'));
@@ -476,6 +490,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(postCount, 2);
+    expect(find.byType(MetodePembayaranScreen), findsOneWidget);
   });
 
   testWidgets('returns to LoginScreen when SessionRejectedException occurs', (
@@ -517,6 +532,9 @@ void main() {
       }
       if (request.url.path.endsWith('/catatan-reservasi')) {
         return http.Response(jsonEncode({'data': {}}), 200);
+      }
+      if (request.url.path.endsWith('/pembayaran/metode')) {
+        return http.Response(jsonEncode({'data': []}), 200);
       }
       if (request.url.path.endsWith('/reservasi') && request.method == 'POST') {
         return http.Response(jsonEncode({'message': 'Token kedaluwarsa'}), 401);
