@@ -7,6 +7,7 @@ import '../../providers/ruangan_provider.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import 'beranda/beranda_screen.dart';
+import 'ruangan/detail_ruangan_screen.dart';
 import 'ruangan/ruangan_screen.dart';
 
 class MainScreen extends StatefulWidget {
@@ -113,7 +114,14 @@ class _MainScreenState extends State<MainScreen> {
     }
     if (index == 1) {
       return RuanganScreen(
-        onOpen: (_) => _showComingSoon('Detail ruangan'),
+        onOpen: (room) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => DetailRuanganScreen(
+              room: room,
+              onPesan: (_) => _showComingSoon('Detail pesanan'),
+            ),
+          ),
+        ),
       );
     }
     if (index == 4) return _profil();
