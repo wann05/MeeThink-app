@@ -131,15 +131,18 @@ class ApiService {
     }
   }
 
-  Map<String, dynamic> _decodeMap(http.Response response) {
+  Map<String, dynamic>? _tryParseMap(http.Response response) {
     final body = response.body.trim();
-    Map<String, dynamic>? parsed;
-    if (body.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(body);
-        if (decoded is Map<String, dynamic>) parsed = decoded;
-      } catch (_) {}
-    }
+    if (body.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    return null;
+  }
+
+  Map<String, dynamic> _decodeMap(http.Response response) {
+    final parsed = _tryParseMap(response);
     if (response.statusCode >= 400) {
       throw ApiException(
         parsed?['message']?.toString() ?? 'Terjadi kesalahan pada server',
@@ -205,13 +208,13 @@ class ApiService {
     );
 
     if (response.statusCode == 401) {
-      final message = _decodeMap(response)['message']?.toString() ??
+      final message = _tryParseMap(response)?['message']?.toString() ??
           'Sesi berakhir, silakan login kembali';
       await _rejectSession();
       throw SessionRejectedException(message);
     }
     if (response.statusCode >= 500) {
-      final message = _decodeMap(response)['message']?.toString() ??
+      final message = _tryParseMap(response)?['message']?.toString() ??
           'Server error, coba lagi';
       throw RefreshUnavailableException(message);
     }

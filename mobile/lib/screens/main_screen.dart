@@ -10,6 +10,7 @@ import 'beranda/beranda_screen.dart';
 import 'ruangan/detail_pesanan_screen.dart';
 import 'ruangan/detail_ruangan_screen.dart';
 import 'ruangan/ruangan_screen.dart';
+import 'ruangan/tinjauan_pesanan_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -22,6 +23,11 @@ class _MainScreenState extends State<MainScreen> {
   int _index = 0;
   late final BerandaProvider _berandaProvider;
   late final RuanganProvider _ruanganProvider;
+  final Map<String, TinjauanPesananResult> _pendingBookings = {};
+
+  String _bookingDraftKey(DetailPesananResult pesanan) =>
+      '${pesanan.room.id}|${pesanan.date}|${pesanan.startTime}|'
+      '${pesanan.endTime}|${pesanan.selectedSeat ?? ''}';
 
   @override
   void initState() {
@@ -123,8 +129,24 @@ class _MainScreenState extends State<MainScreen> {
                 MaterialPageRoute<void>(
                   builder: (pesananContext) => DetailPesananScreen(
                     room: selectedRoom,
-                    onLanjutkan: (_) =>
-                        _showComingSoon('Tinjauan pesanan', pesananContext),
+                    onLanjutkan: (pesanan) async {
+                      final draftKey = _bookingDraftKey(pesanan);
+                      await Navigator.of(pesananContext).push(
+                        MaterialPageRoute<void>(
+                          builder: (tinjauanContext) => TinjauanPesananScreen(
+                            pesanan: pesanan,
+                            initialResult: _pendingBookings[draftKey],
+                            onBookingCreated: (created) {
+                              _pendingBookings[draftKey] = created;
+                            },
+                            onLanjutkan: (_) => _showComingSoon(
+                              'Metode pembayaran',
+                              tinjauanContext,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),

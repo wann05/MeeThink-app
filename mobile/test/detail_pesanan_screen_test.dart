@@ -12,6 +12,7 @@ import 'package:mobile/providers/auth_provider.dart';
 import 'package:mobile/screens/main_screen.dart';
 import 'package:mobile/screens/ruangan/detail_pesanan_screen.dart';
 import 'package:mobile/screens/ruangan/detail_ruangan_screen.dart';
+import 'package:mobile/screens/ruangan/tinjauan_pesanan_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/theme/app_theme.dart';
 import 'package:mobile/utils/jadwal.dart';
@@ -610,6 +611,6 @@ void main() {
     await _tapVisible(tester, find.text('Lanjutkan'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tinjauan pesanan segera hadir'), findsOneWidget);
+    expect(find.byType(TinjauanPesananScreen), findsOneWidget);
   });
 }
