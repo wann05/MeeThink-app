@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/beranda_provider.dart';
 import '../../providers/meefood_provider.dart';
 import '../../providers/ruangan_provider.dart';
+import '../../providers/tiket_provider.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import 'beranda/beranda_screen.dart';
@@ -21,6 +22,7 @@ import 'ruangan/detail_ruangan_screen.dart';
 import 'ruangan/metode_pembayaran_screen.dart';
 import 'ruangan/ruangan_screen.dart';
 import 'ruangan/tinjauan_pesanan_screen.dart';
+import 'tiket/tiket_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -34,7 +36,9 @@ class _MainScreenState extends State<MainScreen> {
   late final BerandaProvider _berandaProvider;
   late final RuanganProvider _ruanganProvider;
   late final MeeFoodProvider _meefoodProvider;
+  late final TiketProvider _tiketProvider;
   bool _meefoodLoaded = false;
+  bool _tiketLoaded = false;
   final Map<String, TinjauanPesananResult> _pendingBookings = {};
   final Map<String, PembayaranChargeInfo> _pendingPayments = {};
 
@@ -57,10 +61,12 @@ class _MainScreenState extends State<MainScreen> {
     _ruanganProvider = RuanganProvider(api: api);
     _ruanganProvider.load();
     _meefoodProvider = MeeFoodProvider(api: api);
+    _tiketProvider = TiketProvider(api: api);
   }
 
   @override
   void dispose() {
+    _tiketProvider.dispose();
     _meefoodProvider.dispose();
     _ruanganProvider.dispose();
     _berandaProvider.dispose();
@@ -75,6 +81,10 @@ class _MainScreenState extends State<MainScreen> {
                 _meefoodProvider.tickets.isEmpty))) {
       _meefoodLoaded = true;
       _meefoodProvider.load();
+    }
+    if (value == 3 && !_tiketLoaded) {
+      _tiketLoaded = true;
+      _tiketProvider.load();
     }
   }
 
@@ -99,21 +109,6 @@ class _MainScreenState extends State<MainScreen> {
     Icons.confirmation_number_outlined,
     Icons.person_outline,
   ];
-
-  Widget _comingSoon(String label) {
-    return Center(
-      child: Text(
-        '$label segera hadir',
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          fontFamily: 'Gilroy',
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-          color: AppColors.text,
-        ),
-      ),
-    );
-  }
 
   Widget _profil() {
     return Center(
@@ -307,8 +302,14 @@ class _MainScreenState extends State<MainScreen> {
         ),
       );
     }
-    if (index == 4) return _profil();
-    return _comingSoon(_labels[index]);
+    if (index == 3) {
+      return TiketScreen(
+        onSwitchToRuangan: () => _selectTab(1),
+        onOpenDetail: (_) => _showComingSoon('Detail Tiket'),
+        onPayTicket: (_) => _showComingSoon('Pembayaran Tiket'),
+      );
+    }
+    return _profil();
   }
 
   @override
@@ -318,6 +319,7 @@ class _MainScreenState extends State<MainScreen> {
         ChangeNotifierProvider<BerandaProvider>.value(value: _berandaProvider),
         ChangeNotifierProvider<RuanganProvider>.value(value: _ruanganProvider),
         ChangeNotifierProvider<MeeFoodProvider>.value(value: _meefoodProvider),
+        ChangeNotifierProvider<TiketProvider>.value(value: _tiketProvider),
       ],
       child: Scaffold(
         backgroundColor: AppColors.thinPurple,
