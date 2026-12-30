@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +12,7 @@ import '../../theme/app_theme.dart';
 import 'beranda/beranda_screen.dart';
 import 'meefood/keranjang_meefood_screen.dart';
 import 'meefood/meefood_screen.dart';
+import 'meefood/pembayaran_meefood_screen.dart';
 import 'ruangan/detail_pesanan_screen.dart';
 import 'ruangan/detail_ruangan_screen.dart';
 import 'ruangan/metode_pembayaran_screen.dart';
@@ -157,9 +160,26 @@ class _MainScreenState extends State<MainScreen> {
               child: KeranjangMeeFoodScreen(
                 onOpenRiwayat: () =>
                     _showComingSoon('Riwayat MeeFood', keranjangContext),
-                onOrderCreated: (_) {
-                  Navigator.of(keranjangContext).pop();
-                  _showComingSoon('Pembayaran MeeFood');
+                onOrderCreated: (created) {
+                  unawaited(
+                    Navigator.of(keranjangContext).pushReplacement(
+                      MaterialPageRoute<void>(
+                        builder: (payContext) =>
+                            ChangeNotifierProvider<MeeFoodProvider>.value(
+                          value: _meefoodProvider,
+                          child: PembayaranMeeFoodScreen(
+                            order: created,
+                            onOpenRiwayat: () => _showComingSoon(
+                              'Riwayat MeeFood',
+                              payContext,
+                            ),
+                            onFinish: () => Navigator.of(payContext)
+                                .popUntil((route) => route.isFirst),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
                 },
               ),
             ),

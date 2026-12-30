@@ -14,6 +14,7 @@ import 'package:mobile/providers/meefood_provider.dart';
 import 'package:mobile/screens/main_screen.dart';
 import 'package:mobile/screens/meefood/keranjang_meefood_screen.dart';
 import 'package:mobile/screens/meefood/meefood_screen.dart';
+import 'package:mobile/screens/meefood/pembayaran_meefood_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/theme/app_theme.dart';
 
@@ -591,7 +592,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(KeranjangMeeFoodScreen), findsNothing);
+    expect(find.byType(PembayaranMeeFoodScreen), findsOneWidget);
+    expect(find.text('MF-KASIR-1'), findsOneWidget);
+    expect(find.text('Bayar di Kasir'), findsOneWidget);
+
+    await _tapVisible(
+      tester,
+      find.byKey(const Key('selesai-pembayaran-button')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PembayaranMeeFoodScreen), findsNothing);
     expect(find.byType(MeeFoodScreen), findsOneWidget);
-    expect(find.text('Pembayaran MeeFood segera hadir'), findsOneWidget);
   });
 }

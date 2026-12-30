@@ -4,27 +4,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../main.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
+import '../../utils/pembayaran_lifecycle.dart';
+import '../../widgets/pembayaran/payment_components.dart';
 import '../auth/login_screen.dart';
 import 'detail_pesanan_screen.dart';
 import 'tinjauan_pesanan_screen.dart';
-
-enum _PaymentModalStatus {
-  loading,
-  paid,
-  pending,
-  nomethod,
-  expired,
-  cancelled,
-  failed,
-  error,
-}
 
 class MetodePembayaranItem {
   const MetodePembayaranItem({
@@ -251,9 +241,9 @@ class MetodePembayaranScreen extends StatefulWidget {
   State<MetodePembayaranScreen> createState() => _MetodePembayaranScreenState();
 }
 
-class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
-    with WidgetsBindingObserver {
+class _MetodePembayaranScreenState extends State<MetodePembayaranScreen> {
   late final ApiService _api;
+  late final PembayaranLifecycleController _lifecycle;
 
   List<MetodePembayaranItem> _methods = const [];
   bool _loadingMethods = true;
@@ -269,17 +259,23 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
   bool _copiedNumber = false;
   bool _copiedQrUrl = false;
   String? _errorMessage;
-  _PaymentModalStatus? _modalStatus;
+  PaymentModalStatus? _modalStatus;
   int _secondsLeft = 0;
 
-  Timer? _countdownTimer;
-  Timer? _pollingTimer;
   Timer? _copiedResetTimer;
   Timer? _copiedQrResetTimer;
 
   DateTime _now() => widget.nowProvider?.call() ?? DateTime.now();
 
   bool get _allowDebugQrCopy => widget.showDebugQrCopy ?? kDebugMode;
+
+  bool get _hasPendingPayment {
+    if (_expiryHandled) return false;
+    final orderId = _activeOrderId;
+    if (orderId.isEmpty) return false;
+    final status = _paymentInfo?.paymentStatus ?? '';
+    return status.isEmpty || status == 'menunggu_pembayaran';
+  }
 
   MetodePembayaranItem? get _selectedMethod {
     if (_selectedMethodId == null) return null;
@@ -304,8 +300,21 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _api = _resolveApi();
+    _lifecycle = PembayaranLifecycleController(
+      nowProvider: _now,
+      isDisposedOrUnmounted: () => !mounted,
+      hasPendingPayment: () => _hasPendingPayment,
+      getExpiresAt: () => _paymentInfo?.expiresAt,
+      onSecondsChanged: (seconds) {
+        if (mounted && _secondsLeft != seconds) {
+          setState(() => _secondsLeft = seconds);
+        }
+      },
+      onExpired: _handlePaymentExpired,
+      onPollStatus: () => _checkStatus(userInitiated: false),
+    )..attach();
+
     _paymentInfo = widget.initialPaymentInfo;
     if (_paymentInfo != null && _paymentInfo!.channel.isNotEmpty) {
       _selectedMethodId = _paymentInfo!.channel;
@@ -316,11 +325,9 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
     _loadMethods();
 
     if (_activeOrderId.isNotEmpty) {
-      _syncCountdownFromPayment();
-      final status = _paymentInfo?.paymentStatus ?? '';
-      if (!_expiryHandled &&
-          (status.isEmpty || status == 'menunggu_pembayaran')) {
-        _startPollingIfNeeded();
+      _lifecycle.syncCountdown();
+      if (_hasPendingPayment) {
+        _lifecycle.startPollingIfNeeded();
         unawaited(_checkStatus(userInitiated: false));
       }
     }
@@ -328,37 +335,10 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _countdownTimer?.cancel();
-    _pollingTimer?.cancel();
+    _lifecycle.dispose();
     _copiedResetTimer?.cancel();
     _copiedQrResetTimer?.cancel();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.detached) {
-      _pollingTimer?.cancel();
-      _countdownTimer?.cancel();
-      return;
-    }
-
-    if (state == AppLifecycleState.resumed) {
-      _syncCountdownFromPayment();
-      if (_expiryHandled) return;
-
-      final orderId = _activeOrderId;
-      final status = _paymentInfo?.paymentStatus ?? '';
-      if (orderId.isNotEmpty &&
-          (status.isEmpty || status == 'menunggu_pembayaran')) {
-        unawaited(_checkStatus(userInitiated: false));
-        _startPollingIfNeeded();
-      }
-    }
   }
 
   ApiService _resolveApi() {
@@ -380,8 +360,7 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
 
   void _redirectToLogin() {
     if (!mounted) return;
-    _countdownTimer?.cancel();
-    _pollingTimer?.cancel();
+    _lifecycle.stopTimers();
 
     if (widget.onSessionRejected != null) {
       widget.onSessionRejected!();
@@ -486,12 +465,11 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
       widget.onPaymentUpdated?.call(info);
 
       if (info.paymentStatus == 'berhasil') {
-        _countdownTimer?.cancel();
-        _pollingTimer?.cancel();
-        setState(() => _modalStatus = _PaymentModalStatus.paid);
+        _lifecycle.stopTimers();
+        setState(() => _modalStatus = PaymentModalStatus.paid);
       } else {
-        _syncCountdownFromPayment();
-        _startPollingIfNeeded();
+        _lifecycle.syncCountdown();
+        _lifecycle.startPollingIfNeeded();
       }
     } on SessionRejectedException {
       _redirectToLogin();
@@ -513,72 +491,10 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
     }
   }
 
-  void _syncCountdownFromPayment() {
-    _countdownTimer?.cancel();
-    final info = _paymentInfo;
-    if (info == null ||
-        info.expiresAt == null ||
-        (info.paymentStatus.isNotEmpty &&
-            info.paymentStatus != 'menunggu_pembayaran')) {
-      if (mounted) setState(() => _secondsLeft = 0);
-      return;
-    }
-
-    final remaining = _computeSecondsLeft(info.expiresAt!);
-    if (mounted) setState(() => _secondsLeft = remaining);
-
-    if (remaining <= 0) {
-      unawaited(_handlePaymentExpired());
-      return;
-    }
-
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) {
-        _countdownTimer?.cancel();
-        return;
-      }
-      final currentExpires = _paymentInfo?.expiresAt;
-      if (currentExpires == null) {
-        _countdownTimer?.cancel();
-        return;
-      }
-      final nextSeconds = _computeSecondsLeft(currentExpires);
-      setState(() => _secondsLeft = nextSeconds);
-      if (nextSeconds <= 0) {
-        _countdownTimer?.cancel();
-        unawaited(_handlePaymentExpired());
-      }
-    });
-  }
-
-  int _computeSecondsLeft(DateTime expiresAt) {
-    final diff = expiresAt.toUtc().difference(_now().toUtc()).inSeconds;
-    return diff > 0 ? diff : 0;
-  }
-
-  void _startPollingIfNeeded() {
-    _pollingTimer?.cancel();
-    final orderId = _activeOrderId;
-    final status = _paymentInfo?.paymentStatus ?? '';
-    if (orderId.isEmpty ||
-        (status.isNotEmpty && status != 'menunggu_pembayaran')) {
-      return;
-    }
-
-    _pollingTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted) {
-        _pollingTimer?.cancel();
-        return;
-      }
-      unawaited(_checkStatus(userInitiated: false));
-    });
-  }
-
   Future<void> _handlePaymentExpired() async {
     if (_expiryHandled) return;
     _expiryHandled = true;
-    _countdownTimer?.cancel();
-    _pollingTimer?.cancel();
+    _lifecycle.stopTimers();
 
     final orderId = _activeOrderId;
     if (orderId.isNotEmpty) {
@@ -595,7 +511,7 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
           final updated = (_paymentInfo ?? _emptyInfo(orderId)).mergeStatus(data);
           setState(() {
             _paymentInfo = updated;
-            _modalStatus = _PaymentModalStatus.paid;
+            _modalStatus = PaymentModalStatus.paid;
             _expiryHandled = false;
           });
           widget.onPaymentUpdated?.call(updated);
@@ -639,13 +555,13 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
     );
   }
 
-  _PaymentModalStatus _modalFromPaymentStatus(String status) {
+  PaymentModalStatus _modalFromPaymentStatus(String status) {
     return switch (status) {
-      'berhasil' => _PaymentModalStatus.paid,
-      'kadaluwarsa' => _PaymentModalStatus.expired,
-      'dibatalkan' => _PaymentModalStatus.cancelled,
-      'gagal' => _PaymentModalStatus.failed,
-      _ => _PaymentModalStatus.pending,
+      'berhasil' => PaymentModalStatus.paid,
+      'kadaluwarsa' => PaymentModalStatus.expired,
+      'dibatalkan' => PaymentModalStatus.cancelled,
+      'gagal' => PaymentModalStatus.failed,
+      _ => PaymentModalStatus.pending,
     };
   }
 
@@ -653,7 +569,7 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
     final orderId = _activeOrderId;
     if (orderId.isEmpty) {
       if (userInitiated && mounted) {
-        setState(() => _modalStatus = _PaymentModalStatus.nomethod);
+        setState(() => _modalStatus = PaymentModalStatus.nomethod);
       }
       return;
     }
@@ -665,7 +581,7 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
     if (userInitiated && mounted) {
       setState(() {
         _checkingStatus = true;
-        _modalStatus = _PaymentModalStatus.loading;
+        _modalStatus = PaymentModalStatus.loading;
         _errorMessage = null;
       });
     }
@@ -686,13 +602,12 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
 
       final nextStatus = updated.paymentStatus;
       if (nextStatus != 'menunggu_pembayaran') {
-        _countdownTimer?.cancel();
-        _pollingTimer?.cancel();
+        _lifecycle.stopTimers();
         setState(() => _modalStatus = _modalFromPaymentStatus(nextStatus));
       } else {
-        _syncCountdownFromPayment();
+        _lifecycle.syncCountdown();
         if (userInitiated) {
-          setState(() => _modalStatus = _PaymentModalStatus.pending);
+          setState(() => _modalStatus = PaymentModalStatus.pending);
         }
       }
     } on SessionRejectedException {
@@ -703,11 +618,11 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
         setState(() => _errorMessage = e.message);
       }
       if (userInitiated) {
-        setState(() => _modalStatus = _PaymentModalStatus.error);
+        setState(() => _modalStatus = PaymentModalStatus.error);
       }
     } catch (_) {
       if (userInitiated && mounted) {
-        setState(() => _modalStatus = _PaymentModalStatus.error);
+        setState(() => _modalStatus = PaymentModalStatus.error);
       }
     } finally {
       _pollInFlight = false;
@@ -745,9 +660,9 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
 
   void _closeModal() {
     final current = _modalStatus;
-    if (current == _PaymentModalStatus.loading) return;
+    if (current == PaymentModalStatus.loading) return;
     setState(() => _modalStatus = null);
-    if (current == _PaymentModalStatus.paid) {
+    if (current == PaymentModalStatus.paid) {
       if (widget.onSuccess != null) {
         widget.onSuccess!();
       } else {
@@ -863,11 +778,11 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
                 const LangkahPemesanan(currentStep: 3),
                 if (showTimer) ...[
                   const SizedBox(height: 12),
-                  _CountdownCard(secondsLeft: _secondsLeft),
+                  CountdownPembayaran(secondsLeft: _secondsLeft),
                 ],
                 if (_errorMessage != null) ...[
                   const SizedBox(height: 12),
-                  _ErrorBanner(message: _errorMessage!),
+                  PaymentErrorBanner(message: _errorMessage!),
                 ],
                 const SizedBox(height: 12),
                 _methodsCard(showPayButton: showPayButton),
@@ -882,7 +797,7 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
           ),
         ),
         if (_modalStatus != null)
-          _PaymentStatusOverlay(
+          PaymentStatusOverlay(
             status: _modalStatus!,
             onClose: _closeModal,
             onRetry: () => unawaited(_checkStatus(userInitiated: true)),
@@ -897,7 +812,7 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
     final hasBoth = banks.isNotEmpty && qris.isNotEmpty;
     final showQris = qris.isNotEmpty && (!hasBoth || _showMore);
 
-    return _PaymentCard(
+    return PaymentCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1038,7 +953,7 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
     final instructions = _buildInstructions(method, info);
     final number = info.displayNumber;
 
-    return _PaymentCard(
+    return PaymentCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1095,7 +1010,13 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
           ),
           const SizedBox(height: 12),
           if (method.isQris)
-            _qrisDisplay(info)
+            QrisPaymentBox(
+              qrUrl: info.qrUrl,
+              qrString: info.qrString,
+              showDebugQrCopy: _allowDebugQrCopy,
+              copiedQrUrl: _copiedQrUrl,
+              onCopyQrUrl: () => unawaited(_copyQrUrl(info.qrUrl)),
+            )
           else if (number.isNotEmpty)
             Container(
               padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
@@ -1259,62 +1180,6 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
     );
   }
 
-  Widget _qrisDisplay(PembayaranChargeInfo info) {
-    Widget qrContent;
-    if (info.qrUrl.isNotEmpty) {
-      qrContent = Image.network(
-        info.qrUrl,
-        width: 180,
-        height: 180,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => info.qrString.isNotEmpty
-            ? QrImageView(
-                data: info.qrString,
-                version: QrVersions.auto,
-                size: 180,
-                backgroundColor: AppColors.white,
-              )
-            : const _QrUnavailableBox(),
-      );
-    } else if (info.qrString.isNotEmpty) {
-      qrContent = QrImageView(
-        data: info.qrString,
-        version: QrVersions.auto,
-        size: 180,
-        backgroundColor: AppColors.white,
-      );
-    } else {
-      qrContent = const _QrUnavailableBox();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.thinPurple,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          alignment: Alignment.center,
-          child: qrContent,
-        ),
-        if (_allowDebugQrCopy && info.qrUrl.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            key: const Key('copy-qr-url-button'),
-            onPressed: () => unawaited(_copyQrUrl(info.qrUrl)),
-            icon: Icon(
-              _copiedQrUrl ? Icons.check : Icons.copy_outlined,
-              size: 18,
-            ),
-            label: Text(_copiedQrUrl ? 'URL QR disalin' : 'Salin URL QR'),
-          ),
-        ],
-      ],
-    );
-  }
-
   Widget _orderSummaryCard(PembayaranChargeInfo? info) {
     final pesanan = widget.pesanan;
     final orderId = info?.midtransOrderId.isNotEmpty == true
@@ -1327,7 +1192,7 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
         ? _labelStatusPembayaran(info.paymentStatus)
         : null;
 
-    return _PaymentCard(
+    return PaymentCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1359,18 +1224,18 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
             ),
             child: Column(
               children: [
-                _SummaryRow(
+                PaymentSummaryRow(
                   label: 'Subtotal',
                   value: formatRupiah(pesanan.subtotal),
                 ),
                 const SizedBox(height: 6),
-                _SummaryRow(
+                PaymentSummaryRow(
                   label: 'Biaya Lainnya',
                   value: formatRupiah(pesanan.biayaLainnya),
                 ),
                 if (statusText != null) ...[
                   const SizedBox(height: 6),
-                  _SummaryRow(label: 'Status', value: statusText),
+                  PaymentSummaryRow(label: 'Status', value: statusText),
                 ],
                 const Divider(height: 22),
                 Row(
@@ -1414,91 +1279,6 @@ class _MetodePembayaranScreenState extends State<MetodePembayaranScreen>
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _CountdownCard extends StatelessWidget {
-  const _CountdownCard({required this.secondsLeft});
-
-  final int secondsLeft;
-
-  @override
-  Widget build(BuildContext context) {
-    final hours = (secondsLeft ~/ 3600).toString().padLeft(2, '0');
-    final minutes = ((secondsLeft % 3600) ~/ 60).toString().padLeft(2, '0');
-    final seconds = (secondsLeft % 60).toString().padLeft(2, '0');
-
-    return _PaymentCard(
-      child: Row(
-        children: [
-          const Expanded(
-            child: Text(
-              'Selesaikan pembayaran sebelum',
-              style: TextStyle(
-                fontFamily: 'Gilroy',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textHeading,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          _TimeBox(value: hours),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 3),
-            child: Text(
-              ':',
-              style: TextStyle(
-                fontFamily: 'Gilroy',
-                fontWeight: FontWeight.w700,
-                color: AppColors.textHeading,
-              ),
-            ),
-          ),
-          _TimeBox(value: minutes),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 3),
-            child: Text(
-              ':',
-              style: TextStyle(
-                fontFamily: 'Gilroy',
-                fontWeight: FontWeight.w700,
-                color: AppColors.textHeading,
-              ),
-            ),
-          ),
-          _TimeBox(value: seconds),
-        ],
-      ),
-    );
-  }
-}
-
-class _TimeBox extends StatelessWidget {
-  const _TimeBox({required this.value});
-
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 30,
-      height: 26,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        value,
-        style: const TextStyle(
-          fontFamily: 'Gilroy',
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: AppColors.white,
-        ),
       ),
     );
   }
@@ -1592,307 +1372,6 @@ class _MethodBadge extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.w800,
           color: item.color,
-        ),
-      ),
-    );
-  }
-}
-
-class _QrUnavailableBox extends StatelessWidget {
-  const _QrUnavailableBox();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 140,
-      height: 140,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: const Text(
-        'Kode QR\nbelum tersedia',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontFamily: 'Gilroy',
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: AppColors.text,
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.red50,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.red500.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.error_outline,
-            size: 18,
-            color: AppColors.red600,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                fontFamily: 'Gilroy',
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.red600,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PaymentCard extends StatelessWidget {
-  const _PaymentCard({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppTheme.edgePadding),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: child,
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: 'Gilroy',
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: AppColors.text,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontFamily: 'Gilroy',
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textHeading,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PaymentStatusOverlay extends StatelessWidget {
-  const _PaymentStatusOverlay({
-    required this.status,
-    required this.onClose,
-    required this.onRetry,
-  });
-
-  final _PaymentModalStatus status;
-  final VoidCallback onClose;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final isLoading = status == _PaymentModalStatus.loading;
-    final (String title, String desc, IconData icon, Color iconColor, Color bgColor) =
-        switch (status) {
-      _PaymentModalStatus.loading => (
-          'Memeriksa pembayaran...',
-          'Mohon tunggu sebentar.',
-          Icons.hourglass_top_rounded,
-          AppColors.primary,
-          AppColors.thinPurple,
-        ),
-      _PaymentModalStatus.paid => (
-          'Pembayaran Berhasil',
-          'Pembayaran kamu sudah kami terima. Terima kasih!',
-          Icons.check_circle_outline,
-          AppColors.emerald700,
-          AppColors.emerald50,
-        ),
-      _PaymentModalStatus.pending => (
-          'Belum Dibayar',
-          'Kami belum menerima pembayaran kamu. Selesaikan pembayaran, lalu cek lagi.',
-          Icons.access_time,
-          AppColors.amber700,
-          AppColors.amber50,
-        ),
-      _PaymentModalStatus.nomethod => (
-          'Pilih Metode Dulu',
-          'Pilih metode pembayaran terlebih dahulu sebelum mengecek status.',
-          Icons.info_outline,
-          AppColors.primary,
-          AppColors.thinPurple,
-        ),
-      _PaymentModalStatus.expired => (
-          'Pembayaran Kedaluwarsa',
-          'Batas waktu pembayaran sudah habis. Silakan buat pembayaran baru.',
-          Icons.access_time,
-          AppColors.red600,
-          AppColors.red50,
-        ),
-      _PaymentModalStatus.failed => (
-          'Pembayaran Gagal',
-          'Pembayaran ditolak atau gagal diproses. Silakan coba metode lain.',
-          Icons.error_outline,
-          AppColors.red600,
-          AppColors.red50,
-        ),
-      _PaymentModalStatus.cancelled => (
-          'Pembayaran Dibatalkan',
-          'Transaksi pembayaran dibatalkan. Silakan buat pembayaran baru bila perlu.',
-          Icons.cancel_outlined,
-          AppColors.amber700,
-          AppColors.amber50,
-        ),
-      _PaymentModalStatus.error => (
-          'Gagal Mengecek Status',
-          'Terjadi gangguan saat memeriksa status pembayaran. Coba lagi sebentar lagi.',
-          Icons.error_outline,
-          AppColors.red600,
-          AppColors.red50,
-        ),
-    };
-
-    final canRetry = status == _PaymentModalStatus.pending ||
-        status == _PaymentModalStatus.error;
-
-    return Positioned.fill(
-      child: Material(
-        color: AppColors.black50,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: isLoading ? null : onClose,
-          child: Center(
-            child: GestureDetector(
-              onTap: () {},
-              child: Container(
-                margin: const EdgeInsets.all(24),
-                constraints: const BoxConstraints(maxWidth: 360),
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(AppTheme.radius),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: bgColor,
-                        shape: BoxShape.circle,
-                      ),
-                      child: isLoading
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2.5),
-                            )
-                          : Icon(icon, size: 30, color: iconColor),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Gilroy',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textHeading,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      desc,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Gilroy',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.text,
-                        height: 1.4,
-                      ),
-                    ),
-                    if (!isLoading) ...[
-                      const SizedBox(height: 18),
-                      Row(
-                        children: [
-                          if (canRetry) ...[
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: onRetry,
-                                child: const Text('Cek Lagi'),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                          ],
-                          Expanded(
-                            child: FilledButton(
-                              onPressed: onClose,
-                              child: Text(
-                                status == _PaymentModalStatus.paid
-                                    ? 'Selesai'
-                                    : 'Tutup',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );
