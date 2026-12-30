@@ -1,0 +1,98 @@
+import 'package:flutter/foundation.dart';
+
+import '../models/user.dart';
+import '../services/api_service.dart';
+import '../services/auth_service.dart';
+
+enum AuthStatus { unknown, authenticated, unauthenticated }
+
+class AuthProvider extends ChangeNotifier {
+  AuthProvider({required ApiService apiService})
+      : _api = apiService,
+        _authService = AuthService(apiService) {
+    _api.onSessionRejected = _handleSessionRejected;
+  }
+
+  final ApiService _api;
+  final AuthService _authService;
+
+  AuthStatus _status = AuthStatus.unknown;
+  User? _user;
+  String? _errorMessage;
+
+  AuthStatus get status => _status;
+  User? get user => _user;
+  String? get errorMessage => _errorMessage;
+  ApiService get api => _api;
+
+  Future<void> restoreSession() async {
+    final storedUser = await _authService.storedUser;
+    final hasSession = await _authService.hasStoredSession;
+
+    if (!hasSession || storedUser == null) {
+      _setUnauthenticated();
+      return;
+    }
+
+    _user = storedUser;
+    _status = AuthStatus.authenticated;
+    notifyListeners();
+
+    try {
+      final refreshedUser = await _authService.refresh();
+      if (refreshedUser != null) _user = refreshedUser;
+      notifyListeners();
+    } on SessionRejectedException {
+      return;
+    } on RefreshUnavailableException {
+      return;
+    } on ApiException {
+      return;
+    }
+  }
+
+  Future<bool> login(String email, String password) async {
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _user = await _authService.login(email, password);
+      _status = AuthStatus.authenticated;
+      notifyListeners();
+      return true;
+    } on AdminNotAllowedException catch (e) {
+      _errorMessage = e.message;
+      _setUnauthenticated();
+      return false;
+    } on RefreshUnavailableException catch (e) {
+      _errorMessage = e.message;
+      notifyListeners();
+      return false;
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> logout() async {
+    await _authService.logout();
+    _setUnauthenticated();
+  }
+
+  void clearErrorMessage() {
+    if (_errorMessage == null) return;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  void _handleSessionRejected() {
+    _setUnauthenticated();
+  }
+
+  void _setUnauthenticated() {
+    _user = null;
+    _status = AuthStatus.unauthenticated;
+    notifyListeners();
+  }
+}
