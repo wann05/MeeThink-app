@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/beranda_provider.dart';
+import '../../providers/meefood_provider.dart';
 import '../../providers/ruangan_provider.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import 'beranda/beranda_screen.dart';
+import 'meefood/meefood_screen.dart';
 import 'ruangan/detail_pesanan_screen.dart';
 import 'ruangan/detail_ruangan_screen.dart';
 import 'ruangan/metode_pembayaran_screen.dart';
@@ -24,6 +26,8 @@ class _MainScreenState extends State<MainScreen> {
   int _index = 0;
   late final BerandaProvider _berandaProvider;
   late final RuanganProvider _ruanganProvider;
+  late final MeeFoodProvider _meefoodProvider;
+  bool _meefoodLoaded = false;
   final Map<String, TinjauanPesananResult> _pendingBookings = {};
   final Map<String, PembayaranChargeInfo> _pendingPayments = {};
 
@@ -45,13 +49,26 @@ class _MainScreenState extends State<MainScreen> {
     _berandaProvider.load();
     _ruanganProvider = RuanganProvider(api: api);
     _ruanganProvider.load();
+    _meefoodProvider = MeeFoodProvider(api: api);
   }
 
   @override
   void dispose() {
+    _meefoodProvider.dispose();
     _ruanganProvider.dispose();
     _berandaProvider.dispose();
     super.dispose();
+  }
+
+  void _selectTab(int value) {
+    setState(() => _index = value);
+    if (value == 2 &&
+        (!_meefoodLoaded ||
+            (_meefoodProvider.status == MeeFoodLoadStatus.ready &&
+                _meefoodProvider.tickets.isEmpty))) {
+      _meefoodLoaded = true;
+      _meefoodProvider.load();
+    }
   }
 
   void _showComingSoon(String label, [BuildContext? targetContext]) {
@@ -123,8 +140,15 @@ class _MainScreenState extends State<MainScreen> {
   Widget _body(int index) {
     if (index == 0) {
       return BerandaScreen(
-        onSwitchTab: (value) => setState(() => _index = value),
+        onSwitchTab: _selectTab,
         onComingSoon: () => _showComingSoon('Halaman ini'),
+      );
+    }
+    if (index == 2) {
+      return MeeFoodScreen(
+        onSwitchToRuangan: () => _selectTab(1),
+        onOpenRiwayat: () => _showComingSoon('Riwayat MeeFood'),
+        onOpenKeranjang: () => _showComingSoon('Keranjang MeeFood'),
       );
     }
     if (index == 1) {
@@ -187,39 +211,40 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<BerandaProvider>.value(
-      value: _berandaProvider,
-      child: ChangeNotifierProvider<RuanganProvider>.value(
-        value: _ruanganProvider,
-        child: Scaffold(
-          backgroundColor: AppColors.thinPurple,
-          body: SafeArea(child: _body(_index)),
-          bottomNavigationBar: BottomNavigationBar(
-            backgroundColor: AppColors.white,
-            elevation: 0,
-            type: BottomNavigationBarType.fixed,
-            currentIndex: _index,
-            onTap: (value) => setState(() => _index = value),
-            selectedItemColor: AppColors.brightPurple,
-            unselectedItemColor: AppColors.text,
-            showSelectedLabels: true,
-            showUnselectedLabels: true,
-            selectedLabelStyle: const TextStyle(
-              fontFamily: 'Gilroy',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-            unselectedLabelStyle: const TextStyle(
-              fontFamily: 'Gilroy',
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-            ),
-            items: List.generate(
-              _labels.length,
-              (i) => BottomNavigationBarItem(
-                icon: Icon(_icons[i], size: 22),
-                label: _labels[i],
-              ),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<BerandaProvider>.value(value: _berandaProvider),
+        ChangeNotifierProvider<RuanganProvider>.value(value: _ruanganProvider),
+        ChangeNotifierProvider<MeeFoodProvider>.value(value: _meefoodProvider),
+      ],
+      child: Scaffold(
+        backgroundColor: AppColors.thinPurple,
+        body: SafeArea(child: _body(_index)),
+        bottomNavigationBar: BottomNavigationBar(
+          backgroundColor: AppColors.white,
+          elevation: 0,
+          type: BottomNavigationBarType.fixed,
+          currentIndex: _index,
+          onTap: _selectTab,
+          selectedItemColor: AppColors.brightPurple,
+          unselectedItemColor: AppColors.text,
+          showSelectedLabels: true,
+          showUnselectedLabels: true,
+          selectedLabelStyle: const TextStyle(
+            fontFamily: 'Gilroy',
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontFamily: 'Gilroy',
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+          ),
+          items: List.generate(
+            _labels.length,
+            (i) => BottomNavigationBarItem(
+              icon: Icon(_icons[i], size: 22),
+              label: _labels[i],
             ),
           ),
         ),
