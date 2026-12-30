@@ -1,10 +1,12 @@
 import 'format.dart';
 
-String labelStatusTiket(Map<String, dynamic> row, {DateTime? now}) {
-  final ticketStatus = (row['ticketStatus'] ?? row['status'] ?? '').toString();
-  final paymentStatus = (row['paymentStatus'] ?? '').toString();
-  final endAt = parseDate(row['endAt']);
-  final expiresAt = parseDate(row['expiresAt']);
+String labelStatusTiketDariNilai({
+  required String ticketStatus,
+  required String paymentStatus,
+  DateTime? endAt,
+  DateTime? expiresAt,
+  DateTime? now,
+}) {
   final current = now ?? DateTime.now();
   final sudahLewatPakai = endAt != null && !current.isBefore(endAt);
   final pembayaranHabis = expiresAt != null && !current.isBefore(expiresAt);
@@ -26,4 +28,14 @@ String labelStatusTiket(Map<String, dynamic> row, {DateTime? now}) {
   if (ticketStatus == 'kadaluwarsa') return 'Kadaluwarsa';
 
   return sudahLewatPakai ? 'Kadaluwarsa' : 'Belum check-in';
+}
+
+String labelStatusTiket(Map<String, dynamic> row, {DateTime? now}) {
+  return labelStatusTiketDariNilai(
+    ticketStatus: (row['ticketStatus'] ?? row['status'] ?? '').toString(),
+    paymentStatus: (row['paymentStatus'] ?? '').toString(),
+    endAt: parseDate(row['endAt']),
+    expiresAt: parseDate(row['expiresAt']),
+    now: now,
+  );
 }

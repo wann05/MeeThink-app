@@ -94,6 +94,8 @@ flutter:
     - assets/images/logo-meethink-white.png
     - assets/images/tiket-gagal.png
     - assets/images/meefood-kosong.png
+    - assets/images/tiket-kosong.png
+    - assets/images/qr-gagal.png
 
   fonts:
     - family: Gilroy

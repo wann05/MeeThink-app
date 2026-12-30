@@ -62,3 +62,27 @@ String getGreeting(int hour) {
   if (hour < 19) return 'Selamat Sore';
   return 'Selamat Malam';
 }
+
+DateTime? toWib(Object? value) {
+  final parsed =
+      value is DateTime ? value : DateTime.tryParse(value?.toString() ?? '');
+  if (parsed == null) return null;
+  return parsed.toUtc().add(const Duration(hours: 7));
+}
+
+String formatTanggalWib(Object? value) {
+  final date = toWib(value);
+  if (date == null) return '-';
+  return '${pad(date.day)} ${namaBulan[date.month - 1]} ${date.year}';
+}
+
+String formatWaktuWib(Object? value) {
+  final date = toWib(value);
+  if (date == null) return '-';
+  return '${pad(date.hour)}.${pad(date.minute)}';
+}
+
+String formatBatasBayarWib(DateTime? expiresAt) {
+  if (expiresAt == null) return '';
+  return 'Bayar sebelum ${formatTanggalWib(expiresAt)} ${formatWaktuWib(expiresAt)} WIB';
+}
