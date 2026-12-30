@@ -5,8 +5,8 @@ import '../../models/meefood.dart';
 import '../../providers/meefood_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
-import '../../utils/url_gambar.dart';
 import '../../widgets/status_badge.dart';
+import 'widgets/menu_photo.dart';
 
 class MeeFoodScreen extends StatefulWidget {
   const MeeFoodScreen({
@@ -613,7 +613,7 @@ class _MenuCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _MenuPhoto(foto: menu.foto, kategori: menu.kategori),
+          MenuPhoto(foto: menu.foto, kategori: menu.kategori),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
@@ -760,96 +760,6 @@ class _MenuCard extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-class _MenuPhoto extends StatefulWidget {
-  const _MenuPhoto({required this.foto, required this.kategori});
-
-  final String foto;
-  final String kategori;
-
-  @override
-  State<_MenuPhoto> createState() => _MenuPhotoState();
-}
-
-class _MenuPhotoState extends State<_MenuPhoto> {
-  late String _src;
-  bool _triedFallback = false;
-  bool _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _resetSource();
-  }
-
-  @override
-  void didUpdateWidget(covariant _MenuPhoto oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.foto != widget.foto) {
-      _resetSource();
-    }
-  }
-
-  void _resetSource() {
-    _src = urlGambarDrive(widget.foto);
-    _triedFallback = false;
-    _failed = _src.isEmpty;
-  }
-
-  void _handleError() {
-    final direct = urlGambarLangsungDrive(widget.foto);
-    if (!_triedFallback && direct.isNotEmpty && direct != _src) {
-      setState(() {
-        _triedFallback = true;
-        _src = direct;
-      });
-    } else if (!_failed) {
-      setState(() => _failed = true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final placeholderIcon = widget.kategori == 'Minuman'
-        ? Icons.local_cafe_outlined
-        : Icons.restaurant_outlined;
-
-    return Container(
-      height: 88,
-      decoration: BoxDecoration(
-        color: AppColors.thinPurple,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: _failed
-          ? Center(
-              child: Icon(
-                placeholderIcon,
-                size: 32,
-                color: AppColors.lightPurple,
-              ),
-            )
-          : Image.network(
-              _src,
-              fit: BoxFit.cover,
-              width: double.infinity,
-              height: 88,
-              errorBuilder: (_, __, ___) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) _handleError();
-                });
-                return Center(
-                  child: Icon(
-                    placeholderIcon,
-                    size: 32,
-                    color: AppColors.lightPurple,
-                  ),
-                );
-              },
-            ),
     );
   }
 }

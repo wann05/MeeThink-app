@@ -490,7 +490,8 @@ class MeeFoodProvider extends ChangeNotifier {
       await _reloadOrdersSafely(keepExistingOnError: true);
       return null;
     } on ApiException catch (e) {
-      final isServerOrMidtransError = (e.status != null && e.status! >= 500) ||
+      final isServerOrMidtransError = (e.status != null &&
+              (e.status! >= 500 || e.status == 408)) ||
           (e.code?.startsWith('MIDTRANS_') ?? false);
 
       if (isServerOrMidtransError) {

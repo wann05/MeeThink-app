@@ -8,6 +8,7 @@ import '../../providers/ruangan_provider.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import 'beranda/beranda_screen.dart';
+import 'meefood/keranjang_meefood_screen.dart';
 import 'meefood/meefood_screen.dart';
 import 'ruangan/detail_pesanan_screen.dart';
 import 'ruangan/detail_ruangan_screen.dart';
@@ -148,7 +149,22 @@ class _MainScreenState extends State<MainScreen> {
       return MeeFoodScreen(
         onSwitchToRuangan: () => _selectTab(1),
         onOpenRiwayat: () => _showComingSoon('Riwayat MeeFood'),
-        onOpenKeranjang: () => _showComingSoon('Keranjang MeeFood'),
+        onOpenKeranjang: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (keranjangContext) =>
+                ChangeNotifierProvider<MeeFoodProvider>.value(
+              value: _meefoodProvider,
+              child: KeranjangMeeFoodScreen(
+                onOpenRiwayat: () =>
+                    _showComingSoon('Riwayat MeeFood', keranjangContext),
+                onOrderCreated: (_) {
+                  Navigator.of(keranjangContext).pop();
+                  _showComingSoon('Pembayaran MeeFood');
+                },
+              ),
+            ),
+          ),
+        ),
       );
     }
     if (index == 1) {
