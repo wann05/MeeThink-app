@@ -7,6 +7,7 @@ import '../../providers/ruangan_provider.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import 'beranda/beranda_screen.dart';
+import 'ruangan/detail_pesanan_screen.dart';
 import 'ruangan/detail_ruangan_screen.dart';
 import 'ruangan/ruangan_screen.dart';
 
@@ -39,8 +40,8 @@ class _MainScreenState extends State<MainScreen> {
     super.dispose();
   }
 
-  void _showComingSoon(String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
+  void _showComingSoon(String label, [BuildContext? targetContext]) {
+    ScaffoldMessenger.of(targetContext ?? context).showSnackBar(
       SnackBar(content: Text('$label segera hadir')),
     );
   }
@@ -116,9 +117,17 @@ class _MainScreenState extends State<MainScreen> {
       return RuanganScreen(
         onOpen: (room) => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => DetailRuanganScreen(
+            builder: (detailContext) => DetailRuanganScreen(
               room: room,
-              onPesan: (_) => _showComingSoon('Detail pesanan'),
+              onPesan: (selectedRoom) => Navigator.of(detailContext).push(
+                MaterialPageRoute<void>(
+                  builder: (pesananContext) => DetailPesananScreen(
+                    room: selectedRoom,
+                    onLanjutkan: (_) =>
+                        _showComingSoon('Tinjauan pesanan', pesananContext),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
