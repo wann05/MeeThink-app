@@ -89,9 +89,9 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _showComingSoon(String label, [BuildContext? targetContext]) {
-    ScaffoldMessenger.of(targetContext ?? context).showSnackBar(
-      SnackBar(content: Text('$label segera hadir')),
-    );
+    ScaffoldMessenger.of(
+      targetContext ?? context,
+    ).showSnackBar(SnackBar(content: Text('$label segera hadir')));
   }
 
   static const List<String> _labels = [
@@ -109,6 +109,7 @@ class _MainScreenState extends State<MainScreen> {
     Icons.confirmation_number_outlined,
     Icons.person_outline,
   ];
+  
 
   Widget _profil() {
     return Center(
@@ -142,40 +143,38 @@ class _MainScreenState extends State<MainScreen> {
   MaterialPageRoute<void> _buildRiwayatMeeFoodRoute() {
     return MaterialPageRoute<void>(
       settings: const RouteSettings(name: '/meefood/riwayat'),
-      builder: (riwayatContext) => ChangeNotifierProvider<MeeFoodProvider>.value(
-        value: _meefoodProvider,
-        child: RiwayatMeeFoodScreen(
-          onOpenDetail: (order) =>
-              _openDetailPesananMeeFood(riwayatContext, order),
-          onOpenPembayaran: (order) => Navigator.of(riwayatContext).push(
-            _buildPembayaranMeeFoodRoute(order, riwayatOnStack: true),
+      builder: (riwayatContext) =>
+          ChangeNotifierProvider<MeeFoodProvider>.value(
+            value: _meefoodProvider,
+            child: RiwayatMeeFoodScreen(
+              onOpenDetail: (order) =>
+                  _openDetailPesananMeeFood(riwayatContext, order),
+              onOpenPembayaran: (order) => Navigator.of(
+                riwayatContext,
+              ).push(_buildPembayaranMeeFoodRoute(order, riwayatOnStack: true)),
+            ),
           ),
-        ),
-      ),
     );
   }
 
-  void _openDetailPesananMeeFood(
-    BuildContext fromContext,
-    MeeFoodOrder order,
-  ) {
+  void _openDetailPesananMeeFood(BuildContext fromContext, MeeFoodOrder order) {
     unawaited(
       Navigator.of(fromContext).push(
         MaterialPageRoute<void>(
           builder: (detailContext) =>
               ChangeNotifierProvider<MeeFoodProvider>.value(
-            value: _meefoodProvider,
-            child: DetailPesananMeeFoodScreen(
-              order: order,
-              onContinuePayment: (selectedOrder) =>
-                  Navigator.of(detailContext).push(
-                _buildPembayaranMeeFoodRoute(
-                  selectedOrder,
-                  riwayatOnStack: true,
+                value: _meefoodProvider,
+                child: DetailPesananMeeFoodScreen(
+                  order: order,
+                  onContinuePayment: (selectedOrder) =>
+                      Navigator.of(detailContext).push(
+                        _buildPembayaranMeeFoodRoute(
+                          selectedOrder,
+                          riwayatOnStack: true,
+                        ),
+                      ),
                 ),
               ),
-            ),
-          ),
         ),
       ),
     );
@@ -198,9 +197,9 @@ class _MainScreenState extends State<MainScreen> {
               );
             } else {
               unawaited(
-                Navigator.of(payContext).pushReplacement(
-                  _buildRiwayatMeeFoodRoute(),
-                ),
+                Navigator.of(
+                  payContext,
+                ).pushReplacement(_buildRiwayatMeeFoodRoute()),
               );
             }
           },
@@ -227,23 +226,23 @@ class _MainScreenState extends State<MainScreen> {
           MaterialPageRoute<void>(
             builder: (keranjangContext) =>
                 ChangeNotifierProvider<MeeFoodProvider>.value(
-              value: _meefoodProvider,
-              child: KeranjangMeeFoodScreen(
-                onOpenRiwayat: () => Navigator.of(keranjangContext).push(
-                  _buildRiwayatMeeFoodRoute(),
+                  value: _meefoodProvider,
+                  child: KeranjangMeeFoodScreen(
+                    onOpenRiwayat: () => Navigator.of(
+                      keranjangContext,
+                    ).push(_buildRiwayatMeeFoodRoute()),
+                    onOrderCreated: (created) {
+                      unawaited(
+                        Navigator.of(keranjangContext).pushReplacement(
+                          _buildPembayaranMeeFoodRoute(
+                            created,
+                            riwayatOnStack: false,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-                onOrderCreated: (created) {
-                  unawaited(
-                    Navigator.of(keranjangContext).pushReplacement(
-                      _buildPembayaranMeeFoodRoute(
-                        created,
-                        riwayatOnStack: false,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
           ),
         ),
       );
@@ -268,28 +267,28 @@ class _MainScreenState extends State<MainScreen> {
                             onBookingCreated: (created) {
                               _pendingBookings[draftKey] = created;
                             },
-                            onLanjutkan: (tinjauan) => Navigator.of(
-                              tinjauanContext,
-                            ).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => MetodePembayaranScreen(
-                                  pesanan: tinjauan,
-                                  initialPaymentInfo:
-                                      _pendingPayments[tinjauan.bookingId],
-                                  onPaymentUpdated: (info) {
-                                    _pendingPayments[tinjauan.bookingId] = info;
-                                  },
-                                  onSuccess: () => _clearDraftAndPopToRoot(
-                                    draftKey,
-                                    tinjauan.bookingId,
-                                  ),
-                                  onExpired: () => _clearDraftAndPopToRoot(
-                                    draftKey,
-                                    tinjauan.bookingId,
+                            onLanjutkan: (tinjauan) =>
+                                Navigator.of(tinjauanContext).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => MetodePembayaranScreen(
+                                      pesanan: tinjauan,
+                                      initialPaymentInfo:
+                                          _pendingPayments[tinjauan.bookingId],
+                                      onPaymentUpdated: (info) {
+                                        _pendingPayments[tinjauan.bookingId] =
+                                            info;
+                                      },
+                                      onSuccess: () => _clearDraftAndPopToRoot(
+                                        draftKey,
+                                        tinjauan.bookingId,
+                                      ),
+                                      onExpired: () => _clearDraftAndPopToRoot(
+                                        draftKey,
+                                        tinjauan.bookingId,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
                           ),
                         ),
                       );
