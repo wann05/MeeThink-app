@@ -15,6 +15,7 @@ import 'package:mobile/providers/meefood_provider.dart';
 import 'package:mobile/screens/main_screen.dart';
 import 'package:mobile/screens/meefood/keranjang_meefood_screen.dart';
 import 'package:mobile/screens/meefood/pembayaran_meefood_screen.dart';
+import 'package:mobile/screens/meefood/riwayat_meefood_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/theme/app_theme.dart';
 
@@ -812,8 +813,9 @@ void main() {
       expect(find.byType(QrImageView), findsOneWidget);
 
       await _tapVisible(tester, find.byKey(const Key('lihat-riwayat-button')));
-      await tester.pump();
-      expect(find.text('Riwayat MeeFood segera hadir'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(RiwayatMeeFoodScreen), findsOneWidget);
+      expect(find.text('Kamu belum punya pesanan'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();

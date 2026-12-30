@@ -126,17 +126,16 @@ class MeeFoodOrderItem {
 }
 
 String statusPesananMeeFoodDariApi(String? paymentStatus, [String? rawStatus]) {
-  switch (paymentStatus?.trim()) {
-    case 'berhasil':
-      return 'Selesai';
-    case 'menunggu_pembayaran':
-      return 'Menunggu Pembayaran';
-    case 'kadaluwarsa':
-      return 'Kadaluwarsa';
-    case 'dibatalkan':
-      return 'Dibatalkan';
-    case 'gagal':
-      return 'Gagal';
+  final normalizedPayment = paymentStatus?.trim();
+  if (normalizedPayment != null && normalizedPayment.isNotEmpty) {
+    return switch (normalizedPayment) {
+      'berhasil' => 'Selesai',
+      'menunggu_pembayaran' => 'Menunggu Pembayaran',
+      'kadaluwarsa' => 'Kadaluwarsa',
+      'dibatalkan' => 'Dibatalkan',
+      'gagal' => 'Gagal',
+      _ => 'Gagal',
+    };
   }
   final fallback = rawStatus?.trim() ?? '';
   if (fallback == 'Kedaluwarsa') return 'Kadaluwarsa';

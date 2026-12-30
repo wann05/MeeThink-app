@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/meefood.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/beranda_provider.dart';
 import '../../providers/meefood_provider.dart';
@@ -10,9 +11,11 @@ import '../../providers/ruangan_provider.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import 'beranda/beranda_screen.dart';
+import 'meefood/detail_pesanan_meefood_screen.dart';
 import 'meefood/keranjang_meefood_screen.dart';
 import 'meefood/meefood_screen.dart';
 import 'meefood/pembayaran_meefood_screen.dart';
+import 'meefood/riwayat_meefood_screen.dart';
 import 'ruangan/detail_pesanan_screen.dart';
 import 'ruangan/detail_ruangan_screen.dart';
 import 'ruangan/metode_pembayaran_screen.dart';
@@ -141,6 +144,78 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  MaterialPageRoute<void> _buildRiwayatMeeFoodRoute() {
+    return MaterialPageRoute<void>(
+      settings: const RouteSettings(name: '/meefood/riwayat'),
+      builder: (riwayatContext) => ChangeNotifierProvider<MeeFoodProvider>.value(
+        value: _meefoodProvider,
+        child: RiwayatMeeFoodScreen(
+          onOpenDetail: (order) =>
+              _openDetailPesananMeeFood(riwayatContext, order),
+          onOpenPembayaran: (order) => Navigator.of(riwayatContext).push(
+            _buildPembayaranMeeFoodRoute(order, riwayatOnStack: true),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openDetailPesananMeeFood(
+    BuildContext fromContext,
+    MeeFoodOrder order,
+  ) {
+    unawaited(
+      Navigator.of(fromContext).push(
+        MaterialPageRoute<void>(
+          builder: (detailContext) =>
+              ChangeNotifierProvider<MeeFoodProvider>.value(
+            value: _meefoodProvider,
+            child: DetailPesananMeeFoodScreen(
+              order: order,
+              onContinuePayment: (selectedOrder) =>
+                  Navigator.of(detailContext).push(
+                _buildPembayaranMeeFoodRoute(
+                  selectedOrder,
+                  riwayatOnStack: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  MaterialPageRoute<void> _buildPembayaranMeeFoodRoute(
+    MeeFoodOrder order, {
+    required bool riwayatOnStack,
+  }) {
+    return MaterialPageRoute<void>(
+      builder: (payContext) => ChangeNotifierProvider<MeeFoodProvider>.value(
+        value: _meefoodProvider,
+        child: PembayaranMeeFoodScreen(
+          order: order,
+          onOpenRiwayat: () {
+            if (riwayatOnStack) {
+              Navigator.of(payContext).popUntil(
+                (route) =>
+                    route.settings.name == '/meefood/riwayat' || route.isFirst,
+              );
+            } else {
+              unawaited(
+                Navigator.of(payContext).pushReplacement(
+                  _buildRiwayatMeeFoodRoute(),
+                ),
+              );
+            }
+          },
+          onFinish: () =>
+              Navigator.of(payContext).popUntil((route) => route.isFirst),
+        ),
+      ),
+    );
+  }
+
   Widget _body(int index) {
     if (index == 0) {
       return BerandaScreen(
@@ -151,32 +226,23 @@ class _MainScreenState extends State<MainScreen> {
     if (index == 2) {
       return MeeFoodScreen(
         onSwitchToRuangan: () => _selectTab(1),
-        onOpenRiwayat: () => _showComingSoon('Riwayat MeeFood'),
+        onOpenRiwayat: () =>
+            Navigator.of(context).push(_buildRiwayatMeeFoodRoute()),
         onOpenKeranjang: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (keranjangContext) =>
                 ChangeNotifierProvider<MeeFoodProvider>.value(
               value: _meefoodProvider,
               child: KeranjangMeeFoodScreen(
-                onOpenRiwayat: () =>
-                    _showComingSoon('Riwayat MeeFood', keranjangContext),
+                onOpenRiwayat: () => Navigator.of(keranjangContext).push(
+                  _buildRiwayatMeeFoodRoute(),
+                ),
                 onOrderCreated: (created) {
                   unawaited(
                     Navigator.of(keranjangContext).pushReplacement(
-                      MaterialPageRoute<void>(
-                        builder: (payContext) =>
-                            ChangeNotifierProvider<MeeFoodProvider>.value(
-                          value: _meefoodProvider,
-                          child: PembayaranMeeFoodScreen(
-                            order: created,
-                            onOpenRiwayat: () => _showComingSoon(
-                              'Riwayat MeeFood',
-                              payContext,
-                            ),
-                            onFinish: () => Navigator.of(payContext)
-                                .popUntil((route) => route.isFirst),
-                          ),
-                        ),
+                      _buildPembayaranMeeFoodRoute(
+                        created,
+                        riwayatOnStack: false,
                       ),
                     ),
                   );

@@ -52,6 +52,7 @@ class MeeFoodProvider extends ChangeNotifier {
 
   MeeFoodLoadStatus get status => _status;
   String? get errorMessage => _errorMessage;
+  DateTime get currentNow => _nowProvider();
   List<MeeFoodTicket> get tickets => _tickets;
   MeeFoodTicket? get selectedTicket => _selectedTicket;
   List<MenuItem> get menus => _menus;
