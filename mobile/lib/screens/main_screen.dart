@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/beranda_provider.dart';
+import '../../providers/ruangan_provider.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import 'beranda/beranda_screen.dart';
+import 'ruangan/ruangan_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -17,16 +19,21 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _index = 0;
   late final BerandaProvider _berandaProvider;
+  late final RuanganProvider _ruanganProvider;
 
   @override
   void initState() {
     super.initState();
-    _berandaProvider = BerandaProvider(api: context.read<ApiService>());
+    final api = context.read<ApiService>();
+    _berandaProvider = BerandaProvider(api: api);
     _berandaProvider.load();
+    _ruanganProvider = RuanganProvider(api: api);
+    _ruanganProvider.load();
   }
 
   @override
   void dispose() {
+    _ruanganProvider.dispose();
     _berandaProvider.dispose();
     super.dispose();
   }
@@ -104,6 +111,11 @@ class _MainScreenState extends State<MainScreen> {
         onComingSoon: () => _showComingSoon('Halaman ini'),
       );
     }
+    if (index == 1) {
+      return RuanganScreen(
+        onOpen: (_) => _showComingSoon('Detail ruangan'),
+      );
+    }
     if (index == 4) return _profil();
     return _comingSoon(_labels[index]);
   }
@@ -112,34 +124,37 @@ class _MainScreenState extends State<MainScreen> {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<BerandaProvider>.value(
       value: _berandaProvider,
-      child: Scaffold(
-        backgroundColor: AppColors.thinPurple,
-        body: SafeArea(child: _body(_index)),
-        bottomNavigationBar: BottomNavigationBar(
-          backgroundColor: AppColors.white,
-          elevation: 0,
-          type: BottomNavigationBarType.fixed,
-          currentIndex: _index,
-          onTap: (value) => setState(() => _index = value),
-          selectedItemColor: AppColors.brightPurple,
-          unselectedItemColor: AppColors.text,
-          showSelectedLabels: true,
-          showUnselectedLabels: true,
-          selectedLabelStyle: const TextStyle(
-            fontFamily: 'Gilroy',
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontFamily: 'Gilroy',
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-          ),
-          items: List.generate(
-            _labels.length,
-            (i) => BottomNavigationBarItem(
-              icon: Icon(_icons[i], size: 22),
-              label: _labels[i],
+      child: ChangeNotifierProvider<RuanganProvider>.value(
+        value: _ruanganProvider,
+        child: Scaffold(
+          backgroundColor: AppColors.thinPurple,
+          body: SafeArea(child: _body(_index)),
+          bottomNavigationBar: BottomNavigationBar(
+            backgroundColor: AppColors.white,
+            elevation: 0,
+            type: BottomNavigationBarType.fixed,
+            currentIndex: _index,
+            onTap: (value) => setState(() => _index = value),
+            selectedItemColor: AppColors.brightPurple,
+            unselectedItemColor: AppColors.text,
+            showSelectedLabels: true,
+            showUnselectedLabels: true,
+            selectedLabelStyle: const TextStyle(
+              fontFamily: 'Gilroy',
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontFamily: 'Gilroy',
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+            ),
+            items: List.generate(
+              _labels.length,
+              (i) => BottomNavigationBarItem(
+                icon: Icon(_icons[i], size: 22),
+                label: _labels[i],
+              ),
             ),
           ),
         ),
