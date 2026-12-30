@@ -21,7 +21,14 @@ abstract final class AppColors {
   static const Color emerald50 = Color(0xFFECFDF5);
   static const Color emerald700 = Color(0xFF047857);
   static const Color red50 = Color(0xFFFEF2F2);
+  static const Color red500 = Color(0xFFEF4444);
   static const Color red600 = Color(0xFFDC2626);
+  static const Color inputBorder = Color(0xFFD9D9D9);
+  static const Color inputPlaceholder = Color(0xFF9A9A9A);
+  static const Color linkText = Color(0xFF777777);
+  static const Color divider = Color(0xFFE5E5E5);
+  static const Color black50 = Color(0x80000000);
+  static const Color black70 = Color(0xB3000000);
 }
 
 abstract final class AppTheme {

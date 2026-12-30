@@ -19,10 +19,12 @@ class AuthProvider extends ChangeNotifier {
   AuthStatus _status = AuthStatus.unknown;
   User? _user;
   String? _errorMessage;
+  String? _errorCode;
 
   AuthStatus get status => _status;
   User? get user => _user;
   String? get errorMessage => _errorMessage;
+  String? get errorCode => _errorCode;
   ApiService get api => _api;
 
   Future<void> restoreSession() async {
@@ -53,6 +55,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<bool> login(String email, String password) async {
     _errorMessage = null;
+    _errorCode = null;
     notifyListeners();
 
     try {
@@ -62,14 +65,17 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } on AdminNotAllowedException catch (e) {
       _errorMessage = e.message;
+      _errorCode = 'ADMIN_NOT_ALLOWED';
       _setUnauthenticated();
       return false;
     } on RefreshUnavailableException catch (e) {
       _errorMessage = e.message;
+      _errorCode = 'NETWORK_ERROR';
       notifyListeners();
       return false;
     } on ApiException catch (e) {
       _errorMessage = e.message;
+      _errorCode = e.code;
       notifyListeners();
       return false;
     }
@@ -81,8 +87,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void clearErrorMessage() {
-    if (_errorMessage == null) return;
+    if (_errorMessage == null && _errorCode == null) return;
     _errorMessage = null;
+    _errorCode = null;
     notifyListeners();
   }
 
