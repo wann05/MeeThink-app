@@ -38,6 +38,7 @@ dependencies:
   http: ^1.3.0
   flutter_secure_storage: ^9.2.2
   qr_flutter: ^4.1.0
+  flutter_svg: ^2.3.0
 
 dev_dependencies:
   flutter_test:
@@ -97,6 +98,7 @@ flutter:
     - assets/images/meefood-kosong.png
     - assets/images/tiket-kosong.png
     - assets/images/qr-gagal.png
+    - assets/icons/lucide-extended--ticket-percent-filled.svg
 
   fonts:
     - family: Gilroy

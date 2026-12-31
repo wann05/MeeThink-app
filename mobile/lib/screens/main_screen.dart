@@ -22,7 +22,9 @@ import 'ruangan/detail_ruangan_screen.dart';
 import 'ruangan/metode_pembayaran_screen.dart';
 import 'ruangan/ruangan_screen.dart';
 import 'ruangan/tinjauan_pesanan_screen.dart';
+import 'tiket/detail_tiket_screen.dart';
 import 'tiket/tiket_screen.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -109,7 +111,6 @@ class _MainScreenState extends State<MainScreen> {
     Icons.confirmation_number_outlined,
     Icons.person_outline,
   ];
-  
 
   Widget _profil() {
     return Center(
@@ -304,7 +305,21 @@ class _MainScreenState extends State<MainScreen> {
     if (index == 3) {
       return TiketScreen(
         onSwitchToRuangan: () => _selectTab(1),
-        onOpenDetail: (_) => _showComingSoon('Detail Tiket'),
+        onOpenDetail: (booking) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (detailContext) =>
+                ChangeNotifierProvider<TiketProvider>.value(
+                  value: _tiketProvider,
+                  child: DetailTiketScreen(
+                    bookingId: booking.bookingId,
+                    onPayTicket: (_) => _showComingSoon(
+                      'Pembayaran Tiket',
+                      detailContext,
+                    ),
+                  ),
+                ),
+          ),
+        ),
         onPayTicket: (_) => _showComingSoon('Pembayaran Tiket'),
       );
     }
@@ -346,7 +361,17 @@ class _MainScreenState extends State<MainScreen> {
           items: List.generate(
             _labels.length,
             (i) => BottomNavigationBarItem(
-              icon: Icon(_icons[i], size: 22),
+              icon: i == 3
+                  ? SvgPicture.asset(
+                      'assets/icons/lucide-extended--ticket-percent-filled.svg',
+                      width: 22,
+                      height: 22,
+                      colorFilter: ColorFilter.mode(
+                        _index == i ? AppColors.brightPurple : AppColors.text,
+                        BlendMode.srcATop,
+                      ),
+                    )
+                  : Icon(_icons[i], size: 22),
               label: _labels[i],
             ),
           ),
