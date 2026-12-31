@@ -463,6 +463,8 @@ void main() {
     // After navigating to Profil, AppBar should show 'Profil Saya'
     expect(find.text('Profil Saya'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Keluar'));
+    await tester.pump();
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
 

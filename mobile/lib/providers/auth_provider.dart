@@ -86,6 +86,37 @@ class AuthProvider extends ChangeNotifier {
     _setUnauthenticated();
   }
 
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    await _authService.changePassword(
+      oldPassword: oldPassword,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+    );
+  }
+
+  Future<void> requestEmailChange(String newEmail) async {
+    await _authService.requestEmailChange(newEmail);
+  }
+
+  Future<User> confirmEmailChange(String otp) async {
+    final updated = await _authService.confirmEmailChange(otp);
+    _user = updated;
+    if (_status != AuthStatus.unauthenticated) {
+      _status = AuthStatus.authenticated;
+    }
+    notifyListeners();
+    return updated;
+  }
+
+  Future<void> deleteAccount() async {
+    await _authService.deleteAccount();
+    _setUnauthenticated();
+  }
+
   Future<void> refreshUser() async {
     try {
       final me = await _authService.getMe();
