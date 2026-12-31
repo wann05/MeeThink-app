@@ -49,6 +49,9 @@ class _DetailTiketScreenState extends State<DetailTiketScreen> {
     setState(() => _paying = true);
     try {
       await widget.onPayTicket(booking);
+      if (mounted) {
+        _retry();
+      }
     } finally {
       if (mounted) {
         setState(() => _paying = false);

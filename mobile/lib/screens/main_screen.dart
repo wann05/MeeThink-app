@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/booking.dart';
 import '../../models/meefood.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/beranda_provider.dart';
@@ -302,6 +303,85 @@ class _MainScreenState extends State<MainScreen> {
         ),
       );
     }
+    Future<TinjauanPesananResult?> buildTiketPayment(Booking booking) async {
+      try {
+        final detail = await _tiketProvider.fetchDetail(booking.bookingId);
+        final b = detail.booking;
+        final date = b.startAt != null
+            ? '${b.startAt!.year.toString().padLeft(4, '0')}-${b.startAt!.month.toString().padLeft(2, '0')}-${b.startAt!.day.toString().padLeft(2, '0')}'
+            : '';
+        return TinjauanPesananResult(
+          bookingId: b.bookingId,
+          bookingCode: b.id,
+          room: detail.toRuanganFallback(),
+          date: date,
+          startTime: b.mulai.replaceAll('.', ':'),
+          endTime: b.selesai.replaceAll('.', ':'),
+          duration: detail.durationHours > 0 ? detail.durationHours : 0,
+          selectedSeat: b.kursi,
+          subtotal: detail.subtotalAmount,
+          biayaLainnya: 0,
+          total: detail.subtotalAmount,
+        );
+      } catch (e) {
+        if (!mounted) return null;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+        return null;
+      }
+    }
+
+    Future<void> openTicketPayment(
+      Booking booking,
+      BuildContext fromContext,
+    ) async {
+      final pesanan = await buildTiketPayment(booking);
+      if (pesanan == null || !fromContext.mounted) return;
+      final initialMidtransOrderId = (booking.midtransOrderId ?? '').trim();
+      final initialInfo =
+          (initialMidtransOrderId.isNotEmpty || booking.expiresAt != null)
+              ? PembayaranChargeInfo(
+                  bookingId: booking.bookingId,
+                  midtransOrderId: initialMidtransOrderId,
+                  channel: '',
+                  paymentType: '',
+                  grossAmount: (booking.grossAmount ?? 0).round(),
+                  paymentStatus:
+                      booking.paymentStatus ?? 'menunggu_pembayaran',
+                  expiresAt: booking.expiresAt,
+                  vaNumber: '',
+                  paymentCode: '',
+                  qrUrl: '',
+                  qrString: '',
+                  ticketActive: false,
+                )
+              : null;
+      await Navigator.of(fromContext).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MetodePembayaranScreen(
+            pesanan: pesanan,
+            initialPaymentInfo: initialInfo,
+            initialMidtransOrderId: initialMidtransOrderId.isNotEmpty
+                ? initialMidtransOrderId
+                : null,
+            onSuccess: () {
+              _tiketProvider.load();
+              _berandaProvider.load();
+              Navigator.of(fromContext).maybePop();
+            },
+            onExpired: () {
+              _tiketProvider.load();
+              _berandaProvider.load();
+              Navigator.of(fromContext).maybePop();
+            },
+          ),
+        ),
+      );
+      await _tiketProvider.load();
+      await _berandaProvider.load();
+    }
+
     if (index == 3) {
       return TiketScreen(
         onSwitchToRuangan: () => _selectTab(1),
@@ -312,15 +392,12 @@ class _MainScreenState extends State<MainScreen> {
                   value: _tiketProvider,
                   child: DetailTiketScreen(
                     bookingId: booking.bookingId,
-                    onPayTicket: (_) => _showComingSoon(
-                      'Pembayaran Tiket',
-                      detailContext,
-                    ),
+                    onPayTicket: (b) => openTicketPayment(b, detailContext),
                   ),
                 ),
           ),
         ),
-        onPayTicket: (_) => _showComingSoon('Pembayaran Tiket'),
+        onPayTicket: (booking) => openTicketPayment(booking, context),
       );
     }
     return _profil();
