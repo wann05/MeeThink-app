@@ -424,6 +424,19 @@ void main() {
           request.url.path.endsWith('/transaksi/saya')) {
         return http.Response(jsonEncode({'data': []}), 200);
       }
+      if (request.url.path.endsWith('/auth/me')) {
+        return http.Response(
+          jsonEncode({
+            'id': '1',
+            'name': 'Wandy',
+            'email': 'wandy@example.com',
+            'phone': '08123456789',
+            'profilePicture': 'http://example.com/foto.jpg',
+            'joinedAt': '2023-01-15T10:30:00Z',
+          }),
+          200,
+        );
+      }
       if (request.url.path.endsWith('/auth/logout')) {
         logoutCalled = true;
         return http.Response('{"message":"Logout berhasil"}', 200);
@@ -447,11 +460,13 @@ void main() {
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
-    expect(find.text('Profil segera hadir'), findsOneWidget);
+    // After navigating to Profil, AppBar should show 'Profil Saya'
+    expect(find.text('Profil Saya'), findsOneWidget);
 
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
 
+    // Verify logout was triggered via fake client /auth/logout endpoint
     expect(logoutCalled, isTrue);
     expect(storage, isEmpty);
     expect(find.text('Selamat Datang!'), findsOneWidget);

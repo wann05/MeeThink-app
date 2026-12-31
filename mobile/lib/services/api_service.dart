@@ -72,8 +72,10 @@ class ApiService {
   final FlutterSecureStorage _storage;
   final http.Client _client;
   Future<String>? _refreshFuture;
+  Map<String, String> _lastSetCookies = const {};
 
   void Function()? onSessionRejected;
+  Map<String, String> get lastSetCookies => _lastSetCookies;
 
   Future<String?> readAccessToken() => _storage.read(key: accessTokenKey);
 
@@ -88,6 +90,18 @@ class ApiService {
   }
 
   Future<void> clearSessionData() => _storage.deleteAll();
+
+  Future<void> saveSession({
+    required String accessToken,
+    required User user,
+    String? refreshToken,
+  }) async {
+    await _storage.write(key: accessTokenKey, value: accessToken);
+    await _storage.write(key: userKey, value: jsonEncode(user.toJson()));
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await _storage.write(key: refreshTokenKey, value: refreshToken);
+    }
+  }
 
   Map<String, String> parseSetCookies(http.Response response) {
     final raw = response.headers['set-cookie'];
@@ -119,7 +133,10 @@ class ApiService {
 
     try {
       final streamed = await _client.send(request).timeout(ApiConfig.timeout);
-      return await http.Response.fromStream(streamed).timeout(ApiConfig.timeout);
+      final response =
+          await http.Response.fromStream(streamed).timeout(ApiConfig.timeout);
+      _lastSetCookies = parseSetCookies(response);
+      return response;
     } on SocketException catch (e) {
       throw RefreshUnavailableException(
         'Tidak ada koneksi internet: ${e.message}',
@@ -167,6 +184,7 @@ class ApiService {
     String path, {
     String method = 'GET',
     Object? body,
+    Set<String> skipRefreshForCodes = const {},
   }) async {
     final first = await _send(
       method,
@@ -177,7 +195,7 @@ class ApiService {
     if (first.statusCode != 401) return _decodeMap(first);
 
     final code = _tryParseMap(first)?['code']?.toString() ?? '';
-    if (code.startsWith('MIDTRANS_')) {
+    if (code.startsWith('MIDTRANS_') || skipRefreshForCodes.contains(code)) {
       return _decodeMap(first);
     }
 
@@ -188,6 +206,51 @@ class ApiService {
       body: body,
       headers: {'Authorization': 'Bearer $token'},
     );
+    return _decodeMap(retry);
+  }
+
+  Future<Map<String, dynamic>> multipartRequest(
+    String path, {
+    String method = 'PUT',
+    required Map<String, String> fields,
+    List<http.MultipartFile> files = const [],
+    Set<String> skipRefreshForCodes = const {},
+  }) async {
+    Future<http.Response> send(String? token) async {
+      final request = http.MultipartRequest(
+        method,
+        Uri.parse('${ApiConfig.baseUrl}$path'),
+      );
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      request.fields.addAll(fields);
+      request.files.addAll(files);
+      try {
+        final streamed = await _client.send(request).timeout(ApiConfig.timeout);
+        final response = await http.Response.fromStream(streamed)
+            .timeout(ApiConfig.timeout);
+        _lastSetCookies = parseSetCookies(response);
+        return response;
+      } on SocketException catch (e) {
+        throw RefreshUnavailableException(
+          'Tidak ada koneksi internet: ${e.message}',
+        );
+      } on TimeoutException {
+        throw RefreshUnavailableException('Koneksi terlalu lama, coba lagi');
+      } on http.ClientException catch (e) {
+        throw RefreshUnavailableException('Gagal terhubung ke server: ${e.message}');
+      }
+    }
+
+    final first = await send(await readAccessToken());
+    if (first.statusCode != 401) return _decodeMap(first);
+    final code = _tryParseMap(first)?['code']?.toString() ?? '';
+    if (code.startsWith('MIDTRANS_') || skipRefreshForCodes.contains(code)) {
+      return _decodeMap(first);
+    }
+    final token = await refreshOnce();
+    final retry = await send(token);
     return _decodeMap(retry);
   }
 
@@ -245,9 +308,11 @@ class ApiService {
         ? rotated
         : refreshToken;
 
-    await _storage.write(key: accessTokenKey, value: accessToken);
-    await _storage.write(key: refreshTokenKey, value: tokenToStore);
-    await _storage.write(key: userKey, value: jsonEncode(user.toJson()));
+    await saveSession(
+      accessToken: accessToken,
+      refreshToken: tokenToStore,
+      user: user,
+    );
     return accessToken;
   }
 

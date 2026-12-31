@@ -86,6 +86,31 @@ class AuthProvider extends ChangeNotifier {
     _setUnauthenticated();
   }
 
+  Future<void> refreshUser() async {
+    try {
+      final me = await _authService.getMe();
+      _user = me;
+      if (_status != AuthStatus.unauthenticated) {
+        _status = AuthStatus.authenticated;
+      }
+      notifyListeners();
+    } on SessionRejectedException {
+      return;
+    } on RefreshUnavailableException {
+      return;
+    } on ApiException {
+      return;
+    }
+  }
+
+  void setUser(User user) {
+    _user = user;
+    if (_status != AuthStatus.unauthenticated) {
+      _status = AuthStatus.authenticated;
+    }
+    notifyListeners();
+  }
+
   void clearErrorMessage() {
     if (_errorMessage == null && _errorCode == null) return;
     _errorMessage = null;

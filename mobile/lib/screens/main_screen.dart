@@ -18,6 +18,7 @@ import 'meefood/keranjang_meefood_screen.dart';
 import 'meefood/meefood_screen.dart';
 import 'meefood/pembayaran_meefood_screen.dart';
 import 'meefood/riwayat_meefood_screen.dart';
+import 'profil/profil_screen.dart';
 import 'ruangan/detail_pesanan_screen.dart';
 import 'ruangan/detail_ruangan_screen.dart';
 import 'ruangan/metode_pembayaran_screen.dart';
@@ -36,6 +37,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _index = 0;
+  late final ApiService api;
   late final BerandaProvider _berandaProvider;
   late final RuanganProvider _ruanganProvider;
   late final MeeFoodProvider _meefoodProvider;
@@ -60,7 +62,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
-    final api = context.read<ApiService>();
+    api = context.read<ApiService>();
     _berandaProvider = BerandaProvider(api: api);
     _berandaProvider.load();
     _ruanganProvider = RuanganProvider(api: api);
@@ -401,6 +403,9 @@ class _MainScreenState extends State<MainScreen> {
         ),
         onPayTicket: (booking) => openTicketPayment(booking, context),
       );
+    }
+    if (index == 4) {
+      return ProfilScreen(api: api);
     }
     return _profil();
   }
