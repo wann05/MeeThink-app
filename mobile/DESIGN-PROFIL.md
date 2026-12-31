@@ -7,7 +7,7 @@
 
 ## Keputusan (sudah ditetapkan)
 - **Profil dan Pengaturan digabung** jadi satu di tab Profil. Tidak ada fitur Pengaturan yang hilang.
-- **Riwayat Transaksi** dibuka dari: tab Profil, tombol **Lihat semua** transaksi di Beranda, dan aksi cepat **Riwayat** di Beranda.
+- **Riwayat Transaksi** dibuka hanya dari tombol **Lihat semua** transaksi di Beranda dan aksi cepat **Riwayat** di Beranda (tidak ada menu Riwayat Transaksi di tab Profil).
 - Tabel web Riwayat Transaksi diubah jadi **kartu** dengan filter: **Semua, Tiket, MeeFood**.
 - Aksi **Lihat Pesanan** memakai halaman detail yang sudah ada: `DetailTiketScreen` (tiket/booking) dan `DetailPesananMeeFoodScreen` (MeeFood).
 - FAQ/Kontak web dibaca sebagai referensi konten Pusat Bantuan; form Kontak web **tanpa backend** (simulasi frontend) sehingga mobile tidak boleh bergantung pada endpoint kirim pesan.
@@ -36,10 +36,10 @@
 7. Section **Tindakan Akun**:
    - **Logout**: konfirmasi -> `ApiService.logoutFromBackend()` + clear session -> kembali ke `LoginScreen` (pakai pola existing `_confirmLogout`/session rejected).
    - **Hapus Akun**: konfirmasi berbahaya (teks/judul jelas akun akan dihapus) -> `DELETE /auth/account` -> clear secure storage + logout lokal -> `LoginScreen`.
-8. Entry **Riwayat Transaksi** tersedia dari tab Profil (row/button menuju screen Riwayat Transaksi).
+8. Riwayat Transaksi **tidak** ditempatkan di tab Profil; aksesnya hanya dari Beranda (**Lihat semua** & aksi cepat **Riwayat**).
 
 ### B. Riwayat Transaksi
-1. Dibuka dari: Profil, Beranda "Lihat semua", Beranda aksi cepat "Riwayat".
+1. Dibuka hanya dari: Beranda "Lihat semua" dan Beranda aksi cepat "Riwayat".
 2. Load `GET /transaksi/saya`.
 3. Tampilkan ringkasan (Total, Berhasil, Menunggu Pembayaran) + filter chip/tab **Semua | Tiket | MeeFood** (+ opsional search/status sesuai ruang UI; minimal filter yang diminta wajib).
 4. List kartu transaksi (bukan tabel): kode transaksi, jenis badge, tanggal, metode, total, status badge, aksi **Lihat Pesanan**.
@@ -65,7 +65,6 @@
   - Keamanan Akun: Ubah Password, Ubah Email.
   - Bantuan: Pusat Bantuan.
   - Tindakan Akun: Logout, Hapus Akun.
-- Entry "Riwayat Transaksi" (card/row) di Profil.
 - Loading/error/retry state.
 
 ### 2) Modal/sheet Pengaturan (di dalam flow Profil)
@@ -160,7 +159,7 @@
 
 ### Tahap 4 — Riwayat Transaksi screen
 - Buat provider/screen Riwayat Transaksi: load `/transaksi/saya`, ringkasan, filter Semua/Tiket/MeeFood, kartu list, empty/loading/error.
-- Entry point dari Profil.
+- Dibuka hanya dari Beranda ("Lihat semua" dan aksi cepat "Riwayat"), bukan dari Profil.
 
 ### Tahap 5 — Wiring Beranda + Lihat Pesanan
 - Sambungkan Beranda `Lihat semua` dan aksi cepat `Riwayat` ke Riwayat Transaksi.

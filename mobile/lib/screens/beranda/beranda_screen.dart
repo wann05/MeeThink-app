@@ -16,10 +16,12 @@ class BerandaScreen extends StatelessWidget {
     super.key,
     required this.onSwitchTab,
     required this.onComingSoon,
+    this.onOpenRiwayat,
   });
 
   final ValueChanged<int> onSwitchTab;
   final VoidCallback onComingSoon;
+  final VoidCallback? onOpenRiwayat;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +94,7 @@ class BerandaScreen extends StatelessWidget {
             AksiCepat(
               onRuangan: () => onSwitchTab(1),
               onMeeFood: () => onSwitchTab(2),
-              onRiwayat: onComingSoon,
+              onRiwayat: onOpenRiwayat ?? onComingSoon,
             ),
             if (beranda.bookingLainnya.isNotEmpty) ...[
               const SizedBox(height: 20),
@@ -128,7 +130,7 @@ class BerandaScreen extends StatelessWidget {
                   ),
                 ),
                 InkWell(
-                  onTap: onComingSoon,
+                  onTap: onOpenRiwayat ?? onComingSoon,
                   borderRadius: BorderRadius.circular(8),
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 2, vertical: 16),

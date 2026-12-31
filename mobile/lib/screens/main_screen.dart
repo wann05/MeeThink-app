@@ -5,9 +5,11 @@ import 'package:provider/provider.dart';
 
 import '../../models/booking.dart';
 import '../../models/meefood.dart';
+import '../../models/transaksi_riwayat.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/beranda_provider.dart';
 import '../../providers/meefood_provider.dart';
+import '../../providers/riwayat_transaksi_provider.dart';
 import '../../providers/ruangan_provider.dart';
 import '../../providers/tiket_provider.dart';
 import '../../services/api_service.dart';
@@ -19,6 +21,7 @@ import 'meefood/meefood_screen.dart';
 import 'meefood/pembayaran_meefood_screen.dart';
 import 'meefood/riwayat_meefood_screen.dart';
 import 'profil/profil_screen.dart';
+import 'riwayat/riwayat_transaksi_screen.dart';
 import 'ruangan/detail_pesanan_screen.dart';
 import 'ruangan/detail_ruangan_screen.dart';
 import 'ruangan/metode_pembayaran_screen.dart';
@@ -216,11 +219,218 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  Future<TinjauanPesananResult?> _buildTiketPayment(Booking booking) async {
+    try {
+      final detail = await _tiketProvider.fetchDetail(booking.bookingId);
+      final b = detail.booking;
+      final date = b.startAt != null
+          ? '${b.startAt!.year.toString().padLeft(4, '0')}-${b.startAt!.month.toString().padLeft(2, '0')}-${b.startAt!.day.toString().padLeft(2, '0')}'
+          : '';
+      return TinjauanPesananResult(
+        bookingId: b.bookingId,
+        bookingCode: b.id,
+        room: detail.toRuanganFallback(),
+        date: date,
+        startTime: b.mulai.replaceAll('.', ':'),
+        endTime: b.selesai.replaceAll('.', ':'),
+        duration: detail.durationHours > 0 ? detail.durationHours : 0,
+        selectedSeat: b.kursi,
+        subtotal: detail.subtotalAmount,
+        biayaLainnya: 0,
+        total: detail.subtotalAmount,
+      );
+    } catch (e) {
+      if (!mounted) return null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+      return null;
+    }
+  }
+
+  Future<void> _openTicketPayment(
+    Booking booking,
+    BuildContext fromContext,
+  ) async {
+    final pesanan = await _buildTiketPayment(booking);
+    if (pesanan == null || !fromContext.mounted) return;
+    final initialMidtransOrderId = (booking.midtransOrderId ?? '').trim();
+    final initialInfo =
+        (initialMidtransOrderId.isNotEmpty || booking.expiresAt != null)
+            ? PembayaranChargeInfo(
+                bookingId: booking.bookingId,
+                midtransOrderId: initialMidtransOrderId,
+                channel: '',
+                paymentType: '',
+                grossAmount: (booking.grossAmount ?? 0).round(),
+                paymentStatus:
+                    booking.paymentStatus ?? 'menunggu_pembayaran',
+                expiresAt: booking.expiresAt,
+                vaNumber: '',
+                paymentCode: '',
+                qrUrl: '',
+                qrString: '',
+                ticketActive: false,
+              )
+            : null;
+    await Navigator.of(fromContext).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MetodePembayaranScreen(
+          pesanan: pesanan,
+          initialPaymentInfo: initialInfo,
+          initialMidtransOrderId: initialMidtransOrderId.isNotEmpty
+              ? initialMidtransOrderId
+              : null,
+          onSuccess: () {
+            _tiketProvider.load();
+            _berandaProvider.load();
+            Navigator.of(fromContext).maybePop();
+          },
+          onExpired: () {
+            _tiketProvider.load();
+            _berandaProvider.load();
+            Navigator.of(fromContext).maybePop();
+          },
+        ),
+      ),
+    );
+    await _tiketProvider.load();
+    await _berandaProvider.load();
+  }
+
+  void _openRiwayatTransaksi() {
+    final provider = RiwayatTransaksiProvider(api: api);
+    unawaited(provider.load());
+    unawaited(
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute<void>(
+              builder: (riwayatContext) =>
+                  ChangeNotifierProvider<RiwayatTransaksiProvider>.value(
+                value: provider,
+                child: RiwayatTransaksiScreen(
+                  onOpenPesanan: (tx) =>
+                      _openPesananDariTransaksi(riwayatContext, tx),
+                ),
+              ),
+            ),
+          )
+          .whenComplete(provider.dispose),
+    );
+  }
+
+  Future<void> _openPesananDariTransaksi(
+    BuildContext fromContext,
+    TransaksiRiwayat tx,
+  ) async {
+    try {
+      if (tx.isTiket) {
+        final targetCode = (tx.booking?.kode ?? '').trim();
+        final sourceCode = tx.kodeSumber.trim();
+        final response = await api.request('/reservasi');
+        final data = response['data'];
+        Booking? matched;
+        if (data is List) {
+          for (final raw in data.whereType<Map<String, dynamic>>()) {
+            final booking = Booking.fromApi(raw);
+            if ((targetCode.isNotEmpty && booking.id == targetCode) ||
+                (sourceCode.isNotEmpty &&
+                    (booking.id == sourceCode ||
+                        booking.bookingId == sourceCode)) ||
+                (tx.id.isNotEmpty &&
+                    (booking.midtransOrderId == tx.id ||
+                        booking.transactionCode == tx.id))) {
+              matched = booking;
+              break;
+            }
+          }
+        }
+        if (!fromContext.mounted) return;
+        if (matched == null) {
+          ScaffoldMessenger.of(fromContext).showSnackBar(
+            const SnackBar(
+              content: Text('Data tiket tidak ditemukan. Tarik ke bawah untuk memuat ulang.'),
+            ),
+          );
+          return;
+        }
+        await Navigator.of(fromContext).push(
+          MaterialPageRoute<void>(
+            builder: (detailContext) =>
+                ChangeNotifierProvider<TiketProvider>.value(
+              value: _tiketProvider,
+              child: DetailTiketScreen(
+                bookingId: matched!.bookingId,
+                onPayTicket: (b) => _openTicketPayment(b, detailContext),
+              ),
+            ),
+          ),
+        );
+        return;
+      }
+
+      if (tx.isMeeFood) {
+        final targetCode = (tx.pesanan?.kode ?? '').trim();
+        final sourceCode = tx.kodeSumber.trim();
+        final response = await api.request('/meefood/orders');
+        final data = response['data'];
+        MeeFoodOrder? matched;
+        if (data is List) {
+          for (final raw in data.whereType<Map<String, dynamic>>()) {
+            final order = MeeFoodOrder.fromApi(raw);
+            if ((targetCode.isNotEmpty && order.id == targetCode) ||
+                (sourceCode.isNotEmpty &&
+                    (order.id == sourceCode || order.pesananId == sourceCode)) ||
+                (tx.id.isNotEmpty &&
+                    (order.transactionCode == tx.id ||
+                        order.midtransOrderId == tx.id))) {
+              matched = order;
+              break;
+            }
+          }
+        }
+        if (!fromContext.mounted) return;
+        if (matched == null) {
+          ScaffoldMessenger.of(fromContext).showSnackBar(
+            const SnackBar(
+              content: Text('Data pesanan MeeFood tidak ditemukan. Tarik ke bawah untuk memuat ulang.'),
+            ),
+          );
+          return;
+        }
+        await Navigator.of(fromContext).push(
+          MaterialPageRoute<void>(
+            builder: (detailContext) =>
+                ChangeNotifierProvider<MeeFoodProvider>.value(
+              value: _meefoodProvider,
+              child: DetailPesananMeeFoodScreen(
+                order: matched!,
+                onContinuePayment: (selectedOrder) =>
+                    Navigator.of(detailContext).push(
+                  _buildPembayaranMeeFoodRoute(
+                    selectedOrder,
+                    riwayatOnStack: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!fromContext.mounted) return;
+      ScaffoldMessenger.of(fromContext).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
+  }
+
   Widget _body(int index) {
     if (index == 0) {
       return BerandaScreen(
         onSwitchTab: _selectTab,
         onComingSoon: () => _showComingSoon('Halaman ini'),
+        onOpenRiwayat: _openRiwayatTransaksi,
       );
     }
     if (index == 2) {
@@ -307,85 +517,6 @@ class _MainScreenState extends State<MainScreen> {
         ),
       );
     }
-    Future<TinjauanPesananResult?> buildTiketPayment(Booking booking) async {
-      try {
-        final detail = await _tiketProvider.fetchDetail(booking.bookingId);
-        final b = detail.booking;
-        final date = b.startAt != null
-            ? '${b.startAt!.year.toString().padLeft(4, '0')}-${b.startAt!.month.toString().padLeft(2, '0')}-${b.startAt!.day.toString().padLeft(2, '0')}'
-            : '';
-        return TinjauanPesananResult(
-          bookingId: b.bookingId,
-          bookingCode: b.id,
-          room: detail.toRuanganFallback(),
-          date: date,
-          startTime: b.mulai.replaceAll('.', ':'),
-          endTime: b.selesai.replaceAll('.', ':'),
-          duration: detail.durationHours > 0 ? detail.durationHours : 0,
-          selectedSeat: b.kursi,
-          subtotal: detail.subtotalAmount,
-          biayaLainnya: 0,
-          total: detail.subtotalAmount,
-        );
-      } catch (e) {
-        if (!mounted) return null;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
-        return null;
-      }
-    }
-
-    Future<void> openTicketPayment(
-      Booking booking,
-      BuildContext fromContext,
-    ) async {
-      final pesanan = await buildTiketPayment(booking);
-      if (pesanan == null || !fromContext.mounted) return;
-      final initialMidtransOrderId = (booking.midtransOrderId ?? '').trim();
-      final initialInfo =
-          (initialMidtransOrderId.isNotEmpty || booking.expiresAt != null)
-              ? PembayaranChargeInfo(
-                  bookingId: booking.bookingId,
-                  midtransOrderId: initialMidtransOrderId,
-                  channel: '',
-                  paymentType: '',
-                  grossAmount: (booking.grossAmount ?? 0).round(),
-                  paymentStatus:
-                      booking.paymentStatus ?? 'menunggu_pembayaran',
-                  expiresAt: booking.expiresAt,
-                  vaNumber: '',
-                  paymentCode: '',
-                  qrUrl: '',
-                  qrString: '',
-                  ticketActive: false,
-                )
-              : null;
-      await Navigator.of(fromContext).push(
-        MaterialPageRoute<void>(
-          builder: (_) => MetodePembayaranScreen(
-            pesanan: pesanan,
-            initialPaymentInfo: initialInfo,
-            initialMidtransOrderId: initialMidtransOrderId.isNotEmpty
-                ? initialMidtransOrderId
-                : null,
-            onSuccess: () {
-              _tiketProvider.load();
-              _berandaProvider.load();
-              Navigator.of(fromContext).maybePop();
-            },
-            onExpired: () {
-              _tiketProvider.load();
-              _berandaProvider.load();
-              Navigator.of(fromContext).maybePop();
-            },
-          ),
-        ),
-      );
-      await _tiketProvider.load();
-      await _berandaProvider.load();
-    }
-
     if (index == 3) {
       return TiketScreen(
         onSwitchToRuangan: () => _selectTab(1),
@@ -396,12 +527,12 @@ class _MainScreenState extends State<MainScreen> {
                   value: _tiketProvider,
                   child: DetailTiketScreen(
                     bookingId: booking.bookingId,
-                    onPayTicket: (b) => openTicketPayment(b, detailContext),
+                    onPayTicket: (b) => _openTicketPayment(b, detailContext),
                   ),
                 ),
           ),
         ),
-        onPayTicket: (booking) => openTicketPayment(booking, context),
+        onPayTicket: (booking) => _openTicketPayment(booking, context),
       );
     }
     if (index == 4) {
