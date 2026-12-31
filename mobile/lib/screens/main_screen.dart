@@ -52,6 +52,8 @@ class _MainScreenState extends State<MainScreen> {
   void _clearDraftAndPopToRoot(String draftKey, String bookingId) {
     _pendingBookings.remove(draftKey);
     _pendingPayments.remove(bookingId);
+    _tiketProvider.load();
+    _berandaProvider.load();
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
