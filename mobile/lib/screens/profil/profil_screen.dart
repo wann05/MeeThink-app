@@ -130,14 +130,65 @@ class _ProfilScreenState extends State<ProfilScreen> {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.white,
+      elevation: 0,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppTheme.radius + 4),
+          top: Radius.circular(AppTheme.radius),
         ),
+        side: BorderSide(color: AppColors.border),
       ),
       builder: (_) => const _PusatBantuanSheet(),
     );
+  }
+
+  Future<void> _openLogoutDialog() async {
+    final auth = _auth;
+    if (auth == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shape: _cardShape(),
+        title: const Text(
+          'Keluar dari Akun?',
+          style: TextStyle(
+            fontFamily: 'Gilroy',
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textHeading,
+          ),
+        ),
+        content: const Text(
+          'Kamu perlu login kembali untuk mengakses akun meeThink.',
+          style: TextStyle(
+            fontFamily: 'Gilroy',
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: AppColors.text,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('cancel-logout-button'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            key: const Key('confirm-logout-button'),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await auth.logout();
+    }
   }
 
   Future<void> _openDeleteAccountDialog() async {
@@ -154,28 +205,40 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final user = _auth?.user ?? _cachedUser;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil Saya')),
+      backgroundColor: AppColors.thinPurple,
+      appBar: AppBar(
+        title: const Text(
+          'Profil Saya',
+          style: TextStyle(
+            fontFamily: 'Gilroy',
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textHeading,
+          ),
+        ),
+        backgroundColor: AppColors.thinPurple,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppTheme.edgePadding),
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.edgePadding,
+          4,
+          AppTheme.edgePadding,
+          24,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             _buildHeader(user),
-            const SizedBox(height: 16),
-            _buildInfoCard(user),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _isEditing
-                  ? null
-                  : () => setState(() => _isEditing = true),
-              child: _isEditing
-                  ? const Text('Simpan Perubahan')
-                  : const Text('Edit Profil'),
-            ),
-            const SizedBox(height: 24),
-            _buildSectionTitle('Keamanan Akun'),
+            const SizedBox(height: 20),
+            _buildSectionTitle('Informasi Akun'),
             const SizedBox(height: 8),
-            _buildSettingsCard([
+            _buildInfoCard(user),
+            const SizedBox(height: 20),
+            _buildSectionTitle('Pengaturan Akun'),
+            const SizedBox(height: 8),
+            _buildCard([
               _SettingsTile(
                 key: const Key('profil-ubah-password-tile'),
                 icon: Icons.lock_outline,
@@ -183,7 +246,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 subtitle: 'Ganti password akun secara berkala',
                 onTap: _auth == null ? null : _openChangePasswordDialog,
               ),
-              const Divider(height: 1),
+              const Divider(height: 1, color: AppColors.border),
               _SettingsTile(
                 key: const Key('profil-ubah-email-tile'),
                 icon: Icons.email_outlined,
@@ -191,11 +254,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 subtitle: 'Verifikasi alamat email baru dengan OTP',
                 onTap: _auth == null ? null : _openChangeEmailDialog,
               ),
-            ]),
-            const SizedBox(height: 20),
-            _buildSectionTitle('Bantuan'),
-            const SizedBox(height: 8),
-            _buildSettingsCard([
+              const Divider(height: 1, color: AppColors.border),
               _SettingsTile(
                 key: const Key('profil-pusat-bantuan-tile'),
                 icon: Icons.help_outline,
@@ -207,24 +266,25 @@ class _ProfilScreenState extends State<ProfilScreen> {
             const SizedBox(height: 20),
             _buildSectionTitle('Tindakan Akun'),
             const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _auth == null ? null : () => _auth!.logout(),
-              icon: const Icon(Icons.logout_outlined, size: 18),
-              label: const Text('Keluar'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              key: const Key('profil-hapus-akun-button'),
-              onPressed: _auth == null ? null : _openDeleteAccountDialog,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.red600,
-                side: BorderSide(
-                  color: AppColors.red500.withValues(alpha: 0.45),
-                ),
+            _buildCard([
+              _SettingsTile(
+                key: const Key('profil-logout-tile'),
+                icon: Icons.logout_outlined,
+                title: 'Keluar',
+                subtitle: 'Akhiri sesi pada perangkat ini',
+                onTap: _auth == null ? null : _openLogoutDialog,
               ),
-              icon: const Icon(Icons.delete_outline, size: 18),
-              label: const Text('Hapus Akun'),
-            ),
+              const Divider(height: 1, color: AppColors.border),
+              _SettingsTile(
+                key: const Key('profil-hapus-akun-button'),
+                icon: Icons.delete_outline,
+                iconColor: AppColors.red600,
+                titleColor: AppColors.red600,
+                title: 'Hapus Akun',
+                subtitle: 'Hapus akun beserta data akses permanen',
+                onTap: _auth == null ? null : _openDeleteAccountDialog,
+              ),
+            ]),
           ],
         ),
       ),
@@ -236,20 +296,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
       title,
       style: const TextStyle(
         fontFamily: 'Gilroy',
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
         color: AppColors.textHeading,
       ),
     );
   }
 
-  Widget _buildSettingsCard(List<Widget> children) {
+  Widget _buildCard(List<Widget> children) {
     return Container(
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: AppColors.border),
-      ),
+      decoration: _cardDecoration(),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -260,57 +317,82 @@ class _ProfilScreenState extends State<ProfilScreen> {
   Widget _buildHeader(User? user) {
     final photoUrl = user?.profilePicture;
     final name = user?.name ?? 'Nama Saya';
-    final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: AppColors.border),
-      ),
+      padding: const EdgeInsets.all(AppTheme.edgePadding),
+      decoration: _cardDecoration(),
       child: Column(
         children: [
-          Stack(
-            clipBehavior: Clip.none,
+          Row(
             children: [
-              CircleAvatar(
-                radius: 44,
-                backgroundColor: theme.colorScheme.primaryContainer,
-                backgroundImage:
-                    photoUrl != null && photoUrl.isNotEmpty
-                        ? NetworkImage(photoUrl)
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  CircleAvatar(
+                    radius: 34,
+                    backgroundColor: AppColors.thinPurple,
+                    backgroundImage:
+                        photoUrl != null && photoUrl.isNotEmpty
+                            ? NetworkImage(photoUrl)
+                            : null,
+                    onBackgroundImageError:
+                        photoUrl != null && photoUrl.isNotEmpty
+                            ? (_, __) {}
+                            : null,
+                    child: photoUrl == null || photoUrl.isEmpty
+                        ? const Icon(
+                            Icons.person_outline,
+                            size: 32,
+                            color: AppColors.primary,
+                          )
                         : null,
-                onBackgroundImageError:
-                    photoUrl != null && photoUrl.isNotEmpty
-                        ? (_, __) {}
-                        : null,
-                child: photoUrl == null || photoUrl.isEmpty
-                    ? const Icon(Icons.person, size: 44, color: Colors.grey)
-                    : null,
+                  ),
+                  if (_isEditing)
+                    Positioned(
+                      bottom: -2,
+                      right: -2,
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: const Icon(
+                          Icons.edit,
+                          size: 14,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              if (_isEditing)
-                const Positioned(
-                  bottom: -4,
-                  right: -4,
-                  child: CircleAvatar(
-                    radius: 16,
-                    backgroundColor: Colors.white,
-                    child: Icon(Icons.edit, size: 16),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Gilroy',
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textHeading,
+                    height: 1.25,
                   ),
                 ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            name,
-            style: const TextStyle(
-              fontFamily: 'Gilroy',
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textHeading,
-            ),
-            overflow: TextOverflow.ellipsis,
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: _isEditing
+                ? null
+                : () => setState(() => _isEditing = true),
+            child: _isEditing
+                ? const Text('Simpan Perubahan')
+                : const Text('Edit Profil'),
           ),
         ],
       ),
@@ -319,12 +401,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   Widget _buildInfoCard(User? user) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: AppColors.border),
-      ),
+      padding: const EdgeInsets.all(AppTheme.edgePadding),
+      decoration: _cardDecoration(),
       child: _buildInfoFields(user),
     );
   }
@@ -337,7 +415,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
             controller: _nameController,
             decoration: const InputDecoration(
               labelText: 'Nama',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
@@ -345,7 +422,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
             controller: _phoneController,
             decoration: const InputDecoration(
               labelText: 'Telepon',
-              border: OutlineInputBorder(),
             ),
             keyboardType: TextInputType.phone,
           ),
@@ -357,12 +433,14 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   Widget _buildViewFields(User? user) {
     final joinedAt = user?.joinedAt;
+    final phone = user?.phone ?? '';
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildInfoRow('Nama', user?.name ?? '-'),
         _buildInfoRow('Email', user?.email ?? '-'),
-        _buildInfoRow('Telepon', user?.phone ?? '-'),
+        const Divider(height: 20, color: AppColors.border),
+        _buildInfoRow('Telepon', phone.isEmpty ? '-' : phone),
+        const Divider(height: 20, color: AppColors.border),
         _buildInfoRow(
           'Bergabung',
           joinedAt != null ? user!.formatDate(joinedAt) : '-',
@@ -372,36 +450,49 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   Widget _buildInfoRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$label: ',
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 96,
+          child: Text(
+            label,
             style: const TextStyle(
               fontFamily: 'Gilroy',
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: FontWeight.w500,
               color: AppColors.text,
             ),
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontFamily: 'Gilroy',
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textHeading,
-              ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontFamily: 'Gilroy',
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textHeading,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
+
+BoxDecoration _cardDecoration() => BoxDecoration(
+      color: AppColors.white,
+      borderRadius: BorderRadius.circular(AppTheme.radius),
+      border: Border.all(color: AppColors.border),
+    );
+
+RoundedRectangleBorder _cardShape() => RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.radius),
+      side: const BorderSide(color: AppColors.border),
+    );
 
 class _SettingsTile extends StatelessWidget {
   const _SettingsTile({
@@ -410,24 +501,37 @@ class _SettingsTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.iconColor = AppColors.primary,
+    this.titleColor = AppColors.textHeading,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
+  final Color iconColor;
+  final Color titleColor;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: AppColors.primary, size: 22),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: iconColor.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, color: iconColor, size: 18),
+      ),
       title: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'Gilroy',
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: AppColors.textHeading,
+          color: titleColor,
         ),
       ),
       subtitle: Text(
@@ -439,7 +543,11 @@ class _SettingsTile extends StatelessWidget {
           color: AppColors.text,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right, color: AppColors.text),
+      trailing: const Icon(
+        Icons.chevron_right,
+        size: 20,
+        color: AppColors.text,
+      ),
       onTap: onTap,
     );
   }
@@ -554,7 +662,19 @@ class _UbahPasswordDialogState extends State<_UbahPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Ubah Password'),
+      backgroundColor: AppColors.white,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: _cardShape(),
+      title: const Text(
+        'Ubah Password',
+        style: TextStyle(
+          fontFamily: 'Gilroy',
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textHeading,
+        ),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -621,14 +741,22 @@ class _UbahPasswordDialogState extends State<_UbahPasswordDialog> {
               const SizedBox(height: 12),
               Text(
                 _submitError!,
-                style: const TextStyle(color: AppColors.red600, fontSize: 13),
+                style: const TextStyle(
+                  fontFamily: 'Gilroy',
+                  color: AppColors.red600,
+                  fontSize: 13,
+                ),
               ),
             ],
             if (_successMessage != null) ...[
               const SizedBox(height: 12),
               Text(
                 _successMessage!,
-                style: const TextStyle(color: AppColors.emerald700, fontSize: 13),
+                style: const TextStyle(
+                  fontFamily: 'Gilroy',
+                  color: AppColors.emerald700,
+                  fontSize: 13,
+                ),
               ),
             ],
           ],
@@ -768,7 +896,19 @@ class _UbahEmailDialogState extends State<_UbahEmailDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Ubah Email'),
+      backgroundColor: AppColors.white,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: _cardShape(),
+      title: const Text(
+        'Ubah Email',
+        style: TextStyle(
+          fontFamily: 'Gilroy',
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textHeading,
+        ),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -776,7 +916,11 @@ class _UbahEmailDialogState extends State<_UbahEmailDialog> {
           children: [
             const Text(
               'Email Saat Ini',
-              style: TextStyle(fontSize: 12, color: AppColors.text),
+              style: TextStyle(
+                fontFamily: 'Gilroy',
+                fontSize: 12,
+                color: AppColors.text,
+              ),
             ),
             const SizedBox(height: 4),
             Container(
@@ -789,8 +933,10 @@ class _UbahEmailDialogState extends State<_UbahEmailDialog> {
               child: Text(
                 widget.currentEmail.isEmpty ? '-' : widget.currentEmail,
                 style: const TextStyle(
+                  fontFamily: 'Gilroy',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
+                  color: AppColors.textHeading,
                 ),
               ),
             ),
@@ -811,6 +957,7 @@ class _UbahEmailDialogState extends State<_UbahEmailDialog> {
                 Text(
                   _infoMessage!,
                   style: const TextStyle(
+                    fontFamily: 'Gilroy',
                     fontSize: 12,
                     color: AppColors.emerald700,
                   ),
@@ -832,7 +979,11 @@ class _UbahEmailDialogState extends State<_UbahEmailDialog> {
               const SizedBox(height: 10),
               Text(
                 _submitError!,
-                style: const TextStyle(color: AppColors.red600, fontSize: 13),
+                style: const TextStyle(
+                  fontFamily: 'Gilroy',
+                  color: AppColors.red600,
+                  fontSize: 13,
+                ),
               ),
             ],
           ],
@@ -906,19 +1057,42 @@ class _HapusAkunDialogState extends State<_HapusAkunDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Hapus Akun?'),
+      backgroundColor: AppColors.white,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: _cardShape(),
+      title: const Text(
+        'Hapus Akun?',
+        style: TextStyle(
+          fontFamily: 'Gilroy',
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textHeading,
+        ),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
             'Akun dan data akses kamu akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.',
+            style: TextStyle(
+              fontFamily: 'Gilroy',
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: AppColors.text,
+              height: 1.4,
+            ),
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text(
               _error!,
-              style: const TextStyle(color: AppColors.red600, fontSize: 13),
+              style: const TextStyle(
+                fontFamily: 'Gilroy',
+                color: AppColors.red600,
+                fontSize: 13,
+              ),
             ),
           ],
         ],
@@ -1010,10 +1184,14 @@ class _PusatBantuanSheet extends StatelessWidget {
                   color: AppColors.textHeading,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               const Text(
                 'Berikut panduan singkat dan kontak dukungan MeeThink.',
-                style: TextStyle(fontSize: 13, color: AppColors.text),
+                style: TextStyle(
+                  fontFamily: 'Gilroy',
+                  fontSize: 13,
+                  color: AppColors.text,
+                ),
               ),
               const SizedBox(height: 14),
               Container(
@@ -1029,6 +1207,7 @@ class _PusatBantuanSheet extends StatelessWidget {
                     const Text(
                       'Kontak Dukungan',
                       style: TextStyle(
+                        fontFamily: 'Gilroy',
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textHeading,
@@ -1049,7 +1228,11 @@ class _PusatBantuanSheet extends StatelessWidget {
                     const SizedBox(height: 4),
                     const Text(
                       '$_supportAddress • $_supportHours',
-                      style: TextStyle(fontSize: 12, color: AppColors.text),
+                      style: TextStyle(
+                        fontFamily: 'Gilroy',
+                        fontSize: 12,
+                        color: AppColors.text,
+                      ),
                     ),
                   ],
                 ),
@@ -1058,39 +1241,56 @@ class _PusatBantuanSheet extends StatelessWidget {
               const Text(
                 'Pertanyaan Umum (FAQ)',
                 style: TextStyle(
+                  fontFamily: 'Gilroy',
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textHeading,
                 ),
               ),
               const SizedBox(height: 8),
-              for (final item in _faqs)
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: const EdgeInsets.only(bottom: 10),
-                  title: Text(
-                    item.q,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textHeading,
-                    ),
-                  ),
+              Container(
+                decoration: _cardDecoration(),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
                   children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        item.a,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.text,
-                          height: 1.4,
+                    for (var i = 0; i < _faqs.length; i++) ...[
+                      if (i > 0)
+                        const Divider(height: 1, color: AppColors.border),
+                      ExpansionTile(
+                        tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+                        childrenPadding:
+                            const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                        shape: const Border(),
+                        collapsedShape: const Border(),
+                        title: Text(
+                          _faqs[i].q,
+                          style: const TextStyle(
+                            fontFamily: 'Gilroy',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textHeading,
+                          ),
                         ),
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _faqs[i].a,
+                              style: const TextStyle(
+                                fontFamily: 'Gilroy',
+                                fontSize: 13,
+                                color: AppColors.text,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
+                    ],
                   ],
                 ),
-              const SizedBox(height: 12),
+              ),
+              const SizedBox(height: 14),
               OutlinedButton(
                 onPressed: () => Navigator.of(sheetContext).pop(),
                 child: const Text('Tutup'),
@@ -1124,6 +1324,7 @@ class _ContactRow extends StatelessWidget {
           child: Text(
             label,
             style: const TextStyle(
+              fontFamily: 'Gilroy',
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.textHeading,
