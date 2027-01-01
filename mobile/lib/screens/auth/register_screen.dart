@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
@@ -28,6 +29,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _showPassword = false;
   bool _showConfirm = false;
   bool _submitting = false;
+  bool _googleSubmitting = false;
   String? _nameError;
   String? _emailError;
   String? _passwordError;
@@ -121,7 +123,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (_submitting || _googleSubmitting) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _nameError = null;
@@ -165,6 +167,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
       setState(() => _generalError = 'Registrasi gagal. Silakan coba lagi.');
     } finally {
       if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _submitGoogle() async {
+    if (_submitting || _googleSubmitting) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _nameError = null;
+      _emailError = null;
+      _passwordError = null;
+      _confirmError = null;
+      _generalError = null;
+      _googleSubmitting = true;
+    });
+    final auth = context.read<AuthProvider>();
+    final success = await auth.loginWithGoogle();
+    if (!mounted) return;
+    setState(() => _googleSubmitting = false);
+    if (success) {
+      TextInput.finishAutofillContext();
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
+    }
+    final message = auth.errorMessage;
+    if (message != null && message.isNotEmpty) {
+      setState(() => _generalError = message);
     }
   }
 
@@ -371,7 +399,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 child: Text(_submitting ? 'Memproses...' : 'Daftar'),
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 20),
+                            const Row(
+                              children: [
+                                Expanded(child: Divider(color: Color(0xFFE5E5E5))),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 12),
+                                  child: Text('Atau', style: TextStyle(fontFamily: 'Gilroy', fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF888888))),
+                                ),
+                                Expanded(child: Divider(color: Color(0xFFE5E5E5))),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            SizedBox(
+                              height: 48,
+                              child: OutlinedButton.icon(
+                                onPressed: (_submitting || _googleSubmitting) ? null : _submitGoogle,
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: AppColors.white,
+                                  side: const BorderSide(color: AppColors.inputBorder),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(48)),
+                                  textStyle: const TextStyle(fontFamily: 'Gilroy', fontSize: 14, fontWeight: FontWeight.w500),
+                                ),
+                                icon: _googleSubmitting
+                                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                    : Image.network(
+                                        'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg',
+                                        width: 18,
+                                        height: 18,
+                                        errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, color: AppColors.textHeading),
+                                      ),
+                                label: const Text('Daftar dengan Google', style: TextStyle(color: AppColors.textHeading)),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [

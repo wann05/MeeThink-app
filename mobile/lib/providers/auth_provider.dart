@@ -81,6 +81,42 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> loginWithGoogle() async {
+    _errorMessage = null;
+    _errorCode = null;
+    notifyListeners();
+
+    try {
+      _user = await _authService.loginWithGoogle();
+      _status = AuthStatus.authenticated;
+      notifyListeners();
+      return true;
+    } on AdminNotAllowedException catch (e) {
+      _errorMessage = e.message;
+      _errorCode = 'ADMIN_NOT_ALLOWED';
+      _setUnauthenticated();
+      return false;
+    } on RefreshUnavailableException catch (e) {
+      _errorMessage = e.message;
+      _errorCode = 'NETWORK_ERROR';
+      notifyListeners();
+      return false;
+    } on GoogleSignInCancelledException {
+      notifyListeners();
+      return false;
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
+      _errorCode = e.code;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      _errorMessage = 'Login dengan Google gagal. Silakan coba lagi.';
+      _errorCode = 'GOOGLE_LOGIN_FAILED';
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<void> register({
     required String name,
     required String email,

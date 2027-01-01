@@ -1,9 +1,14 @@
-﻿import 'package:http/http.dart' as http;
+﻿import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
 
 import '../models/transaksi_riwayat.dart';
 import '../models/user.dart';
 import 'api_config.dart';
 import 'api_service.dart';
+
+class GoogleSignInCancelledException implements Exception {
+  const GoogleSignInCancelledException();
+}
 
 class OtpResponse {
   final String email;
@@ -48,6 +53,26 @@ class AuthService {
   Future<User> login(String email, String password) async {
     final result = await _api.login(email.trim(), password);
     return result.user;
+  }
+
+  Future<User> loginWithGoogle() async {
+    final signIn = GoogleSignIn.instance;
+    await signIn.initialize(serverClientId: ApiConfig.googleServerClientId);
+    try {
+      final account = await signIn.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        throw ApiException('Token Google tidak ditemukan.');
+      }
+      final result = await _api.loginWithGoogle(idToken: idToken);
+      return result.user;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          e.code == GoogleSignInExceptionCode.interrupted) {
+        throw const GoogleSignInCancelledException();
+      }
+      throw ApiException('Login dengan Google gagal. Silakan coba lagi.');
+    }
   }
 
   Future<void> register({

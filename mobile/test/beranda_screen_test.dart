@@ -468,6 +468,10 @@ void main() {
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Keluar dari Akun?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-logout-button')));
+    await tester.pumpAndSettle();
+
     // Verify logout was triggered via fake client /auth/logout endpoint
     expect(logoutCalled, isTrue);
     expect(storage, isEmpty);

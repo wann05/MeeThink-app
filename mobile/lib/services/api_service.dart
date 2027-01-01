@@ -361,6 +361,49 @@ class ApiService {
     );
   }
 
+  Future<LoginResult> loginWithGoogle({String? idToken, String? accessToken}) async {
+    final response = await _send(
+      'POST',
+      '/auth/google',
+      body: {
+        if (idToken != null && idToken.isNotEmpty) 'idToken': idToken,
+        if (accessToken != null && accessToken.isNotEmpty) 'accessToken': accessToken,
+      },
+    );
+    final payload = _decodeMap(response);
+    final token = payload['accessToken']?.toString() ?? '';
+    final userJson = payload['user'];
+    if (token.isEmpty || userJson is! Map<String, dynamic>) {
+      throw ApiException(
+        payload['message']?.toString() ?? 'Respons login tidak valid',
+        status: response.statusCode,
+      );
+    }
+
+    final user = User.fromJson(userJson);
+    if (user.isAdmin) {
+      await logoutFromBackend(accessToken: token);
+      await clearSessionData();
+      throw const AdminNotAllowedException();
+    }
+
+    final cookies = parseSetCookies(response);
+    final refreshToken = cookies[ApiConfig.refreshCookieName];
+
+    await _storage.write(key: accessTokenKey, value: token);
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await _storage.write(key: refreshTokenKey, value: refreshToken);
+    }
+    await _storage.write(key: userKey, value: jsonEncode(user.toJson()));
+    return LoginResult(
+      user: user,
+      accessToken: token,
+      refreshToken: (refreshToken != null && refreshToken.isNotEmpty)
+          ? refreshToken
+          : null,
+    );
+  }
+
   Future<void> logoutFromBackend({String? accessToken}) async {
     final token = accessToken ?? await readAccessToken();
     try {
