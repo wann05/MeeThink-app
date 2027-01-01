@@ -100,6 +100,7 @@ flutter:
     - assets/images/meefood-kosong.png
     - assets/images/tiket-kosong.png
     - assets/images/qr-gagal.png
+    - assets/images/verification-success.png
     - assets/icons/lucide-extended--ticket-percent-filled.svg
 
   fonts:

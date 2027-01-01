@@ -81,6 +81,53 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    await _authService.register(name: name, email: email, password: password);
+  }
+
+  Future<OtpResponse> sendOtp(String email) {
+    return _authService.sendOtp(email);
+  }
+
+  Future<VerifyOtpResult> verifyOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final result = await _authService.verifyOtp(email: email, otp: otp);
+    if (result.user != null &&
+        result.accessToken != null &&
+        result.accessToken!.isNotEmpty) {
+      _user = result.user;
+    }
+    return result;
+  }
+
+  void activateSession() {
+    if (_user == null) return;
+    _status = AuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  Future<OtpResponse> forgotPassword(String email) {
+    return _authService.forgotPassword(email);
+  }
+
+  Future<String> verifyResetOtp({required String email, required String otp}) {
+    return _authService.verifyResetOtp(email: email, otp: otp);
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String otp,
+    required String password,
+  }) {
+    return _authService.resetPassword(email: email, otp: otp, password: password);
+  }
+
   Future<void> logout() async {
     await _authService.logout();
     _setUnauthenticated();

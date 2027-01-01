@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../theme/app_theme.dart';
+import 'register_screen.dart';
+import 'verifikasi_email_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -102,9 +104,29 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _showComingSoon(String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label segera hadir')),
+  void _goRegister() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const RegisterScreen()),
+    );
+  }
+
+  void _goForgotPassword() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const VerifikasiEmailScreen(mode: VerifikasiMode.reset),
+      ),
+    );
+  }
+
+  void _goVerifyNow() {
+    final email = _emailController.text.trim();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VerifikasiEmailScreen(
+          mode: VerifikasiMode.register,
+          initialEmail: email,
+        ),
+      ),
     );
   }
 
@@ -359,8 +381,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                   _link(
                                     label: 'Lupa kata sandi',
-                                    onTap: () =>
-                                        _showComingSoon('Lupa kata sandi'),
+                                    onTap: _goForgotPassword,
                                   ),
                                 ],
                               ),
@@ -380,8 +401,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     alignment: Alignment.centerLeft,
                                     child: _link(
                                       label: 'Verifikasi email sekarang',
-                                      onTap: () =>
-                                          _showComingSoon('Verifikasi email'),
+                                      onTap: _goVerifyNow,
                                     ),
                                   ),
                               ],
@@ -423,7 +443,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                   _link(
                                     label: 'Daftar',
-                                    onTap: () => _showComingSoon('Pendaftaran'),
+                                    onTap: _goRegister,
                                   ),
                                 ],
                               ),

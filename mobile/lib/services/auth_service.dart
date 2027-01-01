@@ -1,9 +1,37 @@
-import 'package:http/http.dart' as http;
+﻿import 'package:http/http.dart' as http;
 
 import '../models/transaksi_riwayat.dart';
 import '../models/user.dart';
 import 'api_config.dart';
 import 'api_service.dart';
+
+class OtpResponse {
+  final String email;
+  final int cooldownSeconds;
+
+  const OtpResponse({required this.email, required this.cooldownSeconds});
+
+  factory OtpResponse.fromJson(Map<String, dynamic> json, String fallbackEmail) {
+    return OtpResponse(
+      email: json['email']?.toString() ?? fallbackEmail,
+      cooldownSeconds: (json['cooldownDetik'] as num?)?.toInt() ?? 60,
+    );
+  }
+}
+
+class VerifyOtpResult {
+  final User? user;
+  final String? accessToken;
+  final String? redirectTo;
+  final bool emailVerified;
+
+  const VerifyOtpResult({
+    required this.user,
+    required this.accessToken,
+    required this.redirectTo,
+    required this.emailVerified,
+  });
+}
 
 class AuthService {
   AuthService(this._api);
@@ -20,6 +48,91 @@ class AuthService {
   Future<User> login(String email, String password) async {
     final result = await _api.login(email.trim(), password);
     return result.user;
+  }
+
+  Future<void> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    await _api.request(
+      '/auth/register',
+      method: 'POST',
+      body: {'name': name.trim(), 'email': email.trim(), 'password': password},
+    );
+  }
+
+  Future<OtpResponse> sendOtp(String email) async {
+    final data = await _api.request(
+      '/auth/send-otp',
+      method: 'POST',
+      body: {'email': email.trim()},
+    );
+    return OtpResponse.fromJson(data, email.trim());
+  }
+
+  Future<VerifyOtpResult> verifyOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final data = await _api.request(
+      '/auth/verify-otp',
+      method: 'POST',
+      body: {'email': email.trim(), 'otp': otp.trim()},
+    );
+    final userJson = data['user'];
+    final accessToken = data['accessToken']?.toString();
+    User? user;
+    if (userJson is Map<String, dynamic>) {
+      user = User.fromJson(userJson);
+    }
+    if (user != null && accessToken != null && accessToken.isNotEmpty) {
+      final refreshToken = _api.lastSetCookies[ApiConfig.refreshCookieName];
+      await _api.saveSession(
+        accessToken: accessToken,
+        user: user,
+        refreshToken: refreshToken,
+      );
+    }
+    return VerifyOtpResult(
+      user: user,
+      accessToken: accessToken,
+      redirectTo: data['redirectTo']?.toString(),
+      emailVerified: data['emailVerified'] == true,
+    );
+  }
+
+  Future<OtpResponse> forgotPassword(String email) async {
+    final data = await _api.request(
+      '/auth/forgot-password',
+      method: 'POST',
+      body: {'email': email.trim()},
+    );
+    return OtpResponse.fromJson(data, email.trim());
+  }
+
+  Future<String> verifyResetOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final data = await _api.request(
+      '/auth/verify-reset-otp',
+      method: 'POST',
+      body: {'email': email.trim(), 'otp': otp.trim()},
+    );
+    return data['email']?.toString() ?? email.trim();
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String otp,
+    required String password,
+  }) async {
+    await _api.request(
+      '/auth/reset-password',
+      method: 'POST',
+      body: {'email': email.trim(), 'otp': otp.trim(), 'password': password},
+    );
   }
 
   Future<User?> refresh() async {
