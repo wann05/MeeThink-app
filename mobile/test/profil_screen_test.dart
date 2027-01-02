@@ -15,6 +15,6 @@ void main() {
       MaterialApp(theme: AppTheme.theme, home: ProfilScreen()),
     );
     expect(find.byType(ProfilScreen), findsOneWidget);
-    expect(find.text('Profil Saya'), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
   });
 }

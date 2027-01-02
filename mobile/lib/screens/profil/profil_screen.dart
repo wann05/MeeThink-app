@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/user.dart';
@@ -19,19 +20,13 @@ class ProfilScreen extends StatefulWidget {
 class _ProfilScreenState extends State<ProfilScreen> {
   AuthProvider? _auth;
   bool _ownsAuth = false;
-
-  bool _isEditing = false;
-  late TextEditingController _nameController;
-  late TextEditingController _phoneController;
   User? _cachedUser;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController();
-    _phoneController = TextEditingController();
     _auth = _resolveAuth();
-    _syncControllers(_auth?.user);
+    _cachedUser = _auth?.user;
     if (_auth != null) {
       _loadUser();
     }
@@ -57,13 +52,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
     return AuthProvider(apiService: api);
   }
 
-  void _syncControllers(User? user) {
-    if (user == null) return;
-    _cachedUser = user;
-    _nameController.text = user.name;
-    _phoneController.text = user.phone;
-  }
-
   Future<void> _loadUser() async {
     final auth = _auth;
     if (auth == null) return;
@@ -71,20 +59,32 @@ class _ProfilScreenState extends State<ProfilScreen> {
     if (!mounted) return;
     final user = auth.user;
     if (user != null) {
-      setState(() {
-        _syncControllers(user);
-      });
+      setState(() => _cachedUser = user);
     }
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
     if (_ownsAuth) {
       _auth?.dispose();
     }
     super.dispose();
+  }
+
+  void _openInformasiPribadi() {
+    final auth = _auth;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _InformasiPribadiScreen(
+          auth: auth,
+          initialUser: _cachedUser ?? auth?.user,
+          onUserUpdated: (user) {
+            if (!mounted) return;
+            setState(() => _cachedUser = user);
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _openChangePasswordDialog() async {
@@ -119,7 +119,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ),
     );
     if (updated != null && mounted) {
-      setState(() => _syncControllers(updated));
+      setState(() => _cachedUser = updated);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Email berhasil diperbarui.')),
       );
@@ -133,10 +133,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
       elevation: 0,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppTheme.radius),
-        ),
-        side: BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => const _PusatBantuanSheet(),
     );
@@ -151,7 +148,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         backgroundColor: AppColors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        shape: _cardShape(),
+        shape: _dialogShape(),
         title: const Text(
           'Keluar dari Akun?',
           style: TextStyle(
@@ -203,356 +200,524 @@ class _ProfilScreenState extends State<ProfilScreen> {
   @override
   Widget build(BuildContext context) {
     final user = _auth?.user ?? _cachedUser;
+    final name = (user?.name ?? '').trim().isNotEmpty ? user!.name : 'Nama Pengguna';
+    final email = (user?.email ?? '').trim().isNotEmpty ? user!.email : 'email@contoh.com';
 
     return Scaffold(
-      backgroundColor: AppColors.thinPurple,
-      appBar: AppBar(
-        title: const Text(
-          'Profil Saya',
-          style: TextStyle(
-            fontFamily: 'Gilroy',
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textHeading,
-          ),
-        ),
-        backgroundColor: AppColors.thinPurple,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppTheme.edgePadding,
-          4,
-          AppTheme.edgePadding,
-          24,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            _buildHeader(user),
-            const SizedBox(height: 20),
-            _buildSectionTitle('Informasi Akun'),
-            const SizedBox(height: 8),
-            _buildInfoCard(user),
-            const SizedBox(height: 20),
-            _buildSectionTitle('Pengaturan Akun'),
-            const SizedBox(height: 8),
-            _buildCard([
-              _SettingsTile(
-                key: const Key('profil-ubah-password-tile'),
-                icon: Icons.lock_outline,
-                title: 'Ubah Password',
-                subtitle: 'Ganti password akun secara berkala',
-                onTap: _auth == null ? null : _openChangePasswordDialog,
-              ),
-              const Divider(height: 1, color: AppColors.border),
-              _SettingsTile(
-                key: const Key('profil-ubah-email-tile'),
-                icon: Icons.email_outlined,
-                title: 'Ubah Email',
-                subtitle: 'Verifikasi alamat email baru dengan OTP',
-                onTap: _auth == null ? null : _openChangeEmailDialog,
-              ),
-              const Divider(height: 1, color: AppColors.border),
-              _SettingsTile(
-                key: const Key('profil-pusat-bantuan-tile'),
-                icon: Icons.help_outline,
-                title: 'Pusat Bantuan',
-                subtitle: 'Panduan, FAQ, dan kontak MeeThink',
-                onTap: _openHelpSheet,
-              ),
-            ]),
-            const SizedBox(height: 20),
-            _buildSectionTitle('Tindakan Akun'),
-            const SizedBox(height: 8),
-            _buildCard([
-              _SettingsTile(
-                key: const Key('profil-logout-tile'),
-                icon: Icons.logout_outlined,
-                title: 'Keluar',
-                subtitle: 'Akhiri sesi pada perangkat ini',
-                onTap: _auth == null ? null : _openLogoutDialog,
-              ),
-              const Divider(height: 1, color: AppColors.border),
-              _SettingsTile(
-                key: const Key('profil-hapus-akun-button'),
-                icon: Icons.delete_outline,
-                iconColor: AppColors.red600,
-                titleColor: AppColors.red600,
-                title: 'Hapus Akun',
-                subtitle: 'Hapus akun beserta data akses permanen',
-                onTap: _auth == null ? null : _openDeleteAccountDialog,
-              ),
-            ]),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontFamily: 'Gilroy',
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-        color: AppColors.textHeading,
-      ),
-    );
-  }
-
-  Widget _buildCard(List<Widget> children) {
-    return Container(
-      decoration: _cardDecoration(),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    );
-  }
-
-  Widget _buildHeader(User? user) {
-    final photoUrl = user?.profilePicture;
-    final name = user?.name ?? 'Nama Saya';
-
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.edgePadding),
-      decoration: _cardDecoration(),
-      child: Column(
-        children: [
-          Row(
+      backgroundColor: const Color(0xFFF5F6FA),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 32, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  CircleAvatar(
-                    radius: 34,
-                    backgroundColor: AppColors.thinPurple,
-                    backgroundImage:
-                        photoUrl != null && photoUrl.isNotEmpty
-                            ? NetworkImage(photoUrl)
-                            : null,
-                    onBackgroundImageError:
-                        photoUrl != null && photoUrl.isNotEmpty
-                            ? (_, __) {}
-                            : null,
-                    child: photoUrl == null || photoUrl.isEmpty
-                        ? const Icon(
-                            Icons.person_outline,
-                            size: 32,
-                            color: AppColors.primary,
-                          )
-                        : null,
-                  ),
-                  if (_isEditing)
-                    Positioned(
-                      bottom: -2,
-                      right: -2,
-                      child: Container(
-                        width: 26,
-                        height: 26,
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: const Icon(
-                          Icons.edit,
-                          size: 14,
-                          color: AppColors.primary,
-                        ),
+              const Text(
+                'Profil',
+                style: TextStyle(
+                  fontFamily: 'Gilroy',
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textHeading,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _CardShell(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(
+                  children: [
+                    _ProfileAvatar(user: user),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Gilroy',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textHeading,
+                              height: 1.3,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'Gilroy',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.text,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              const _GroupTitle('Pengaturan Akun'),
+              const SizedBox(height: 10),
+              _CardShell(
+                child: Column(
+                  children: [
+                    _MenuRow(
+                      key: const Key('profil-informasi-pribadi-tile'),
+                      icon: LucideIcons.userRound,
+                      label: 'Informasi Pribadi',
+                      onTap: _openInformasiPribadi,
+                    ),
+                    _MenuRow(
+                      key: const Key('profil-ubah-password-tile'),
+                      icon: LucideIcons.lockKeyhole,
+                      label: 'Ubah Password',
+                      onTap: _auth == null ? null : _openChangePasswordDialog,
+                    ),
+                    _MenuRow(
+                      key: const Key('profil-ubah-email-tile'),
+                      icon: LucideIcons.mail,
+                      label: 'Ubah Email',
+                      onTap: _auth == null ? null : _openChangeEmailDialog,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              const _GroupTitle('Bantuan'),
+              const SizedBox(height: 10),
+              _CardShell(
+                child: Column(
+                  children: [
+                    _MenuRow(
+                      key: const Key('profil-pusat-bantuan-tile'),
+                      icon: LucideIcons.circleQuestionMark,
+                      label: 'Pusat Bantuan',
+                      onTap: _openHelpSheet,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              const _GroupTitle('Akun'),
+              const SizedBox(height: 10),
+              _CardShell(
+                child: Column(
+                  children: [
+                    _MenuRow(
+                      key: const Key('profil-logout-tile'),
+                      icon: LucideIcons.logOut,
+                      label: 'Keluar',
+                      onTap: _auth == null ? null : _openLogoutDialog,
+                    ),
+                    _MenuRow(
+                      key: const Key('profil-hapus-akun-button'),
+                      icon: LucideIcons.trash2,
+                      label: 'Hapus Akun',
+                      danger: true,
+                      onTap: _auth == null ? null : _openDeleteAccountDialog,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InformasiPribadiScreen extends StatefulWidget {
+  const _InformasiPribadiScreen({
+    required this.auth,
+    required this.initialUser,
+    required this.onUserUpdated,
+  });
+
+  final AuthProvider? auth;
+  final User? initialUser;
+  final ValueChanged<User> onUserUpdated;
+
+  @override
+  State<_InformasiPribadiScreen> createState() => _InformasiPribadiScreenState();
+}
+
+class _InformasiPribadiScreenState extends State<_InformasiPribadiScreen> {
+  late TextEditingController _nameController;
+  late TextEditingController _phoneController;
+  User? _user;
+  bool _isEditing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _user = widget.initialUser ?? widget.auth?.user;
+    _nameController = TextEditingController(text: _user?.name ?? '');
+    _phoneController = TextEditingController(text: _user?.phone ?? '');
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  void _syncControllers(User? user) {
+    _user = user;
+    _nameController.text = user?.name ?? '';
+    _phoneController.text = user?.phone ?? '';
+  }
+
+  void _toggleEdit() {
+    if (_isEditing) {
+      final current = _user;
+      if (current != null) {
+        final updated = current.copyWith(
+          name: _nameController.text.trim().isEmpty ? current.name : _nameController.text.trim(),
+          phone: _phoneController.text.trim(),
+        );
+        _syncControllers(updated);
+        widget.onUserUpdated(updated);
+        widget.auth?.setUser(updated);
+      }
+      setState(() => _isEditing = false);
+    } else {
+      _syncControllers(_user);
+      setState(() => _isEditing = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = _user ?? widget.auth?.user;
+    final joinedAt = user?.joinedAt;
+    final joinedText = joinedAt != null ? _formatDate(joinedAt) : '-';
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F6FA),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 32, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  InkWell(
+                    onTap: () => Navigator.of(context).maybePop(),
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(LucideIcons.chevronLeft, size: 24, color: AppColors.textHeading),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Expanded(
+                    child: Text(
+                      'Informasi Pribadi',
+                      style: TextStyle(
+                        fontFamily: 'Gilroy',
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textHeading,
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Gilroy',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textHeading,
-                    height: 1.25,
+              const SizedBox(height: 16),
+              _CardShell(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                child: Column(
+                  children: [
+                    _InfoRow(label: 'Nama', value: _isEditing ? null : (user?.name ?? '-'), controller: _isEditing ? _nameController : null),
+                    const Divider(height: 1, color: Color(0xFFF0F0F2)),
+                    _InfoRow(label: 'Email', value: user?.email ?? '-'),
+                    const Divider(height: 1, color: Color(0xFFF0F0F2)),
+                    _InfoRow(label: 'Telepon', value: _isEditing ? null : ((user?.phone ?? '').isEmpty ? '-' : user!.phone), controller: _isEditing ? _phoneController : null, keyboardType: TextInputType.phone),
+                    const Divider(height: 1, color: Color(0xFFF0F0F2)),
+                    _InfoRow(label: 'Bergabung', value: joinedText),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 48,
+                child: FilledButton(
+                  onPressed: _toggleEdit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    textStyle: const TextStyle(
+                      fontFamily: 'Gilroy',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(_isEditing ? LucideIcons.check : LucideIcons.pencil, size: 18, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Text(_isEditing ? 'Simpan' : 'Edit Profil'),
+                    ],
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed: _isEditing
-                ? null
-                : () => setState(() => _isEditing = true),
-            child: _isEditing
-                ? const Text('Simpan Perubahan')
-                : const Text('Edit Profil'),
-          ),
-        ],
+        ),
       ),
-    );
-  }
-
-  Widget _buildInfoCard(User? user) {
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.edgePadding),
-      decoration: _cardDecoration(),
-      child: _buildInfoFields(user),
-    );
-  }
-
-  Widget _buildInfoFields(User? user) {
-    if (_isEditing) {
-      return Column(
-        children: [
-          TextField(
-            controller: _nameController,
-            decoration: const InputDecoration(
-              labelText: 'Nama',
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _phoneController,
-            decoration: const InputDecoration(
-              labelText: 'Telepon',
-            ),
-            keyboardType: TextInputType.phone,
-          ),
-        ],
-      );
-    }
-    return _buildViewFields(user);
-  }
-
-  Widget _buildViewFields(User? user) {
-    final joinedAt = user?.joinedAt;
-    final phone = user?.phone ?? '';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildInfoRow('Email', user?.email ?? '-'),
-        const Divider(height: 20, color: AppColors.border),
-        _buildInfoRow('Telepon', phone.isEmpty ? '-' : phone),
-        const Divider(height: 20, color: AppColors.border),
-        _buildInfoRow(
-          'Bergabung',
-          joinedAt != null ? user!.formatDate(joinedAt) : '-',
-        ),
-      ],
-    );
-  }
-
-  Widget _buildInfoRow(String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 96,
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontFamily: 'Gilroy',
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: AppColors.text,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontFamily: 'Gilroy',
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textHeading,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
 
-BoxDecoration _cardDecoration() => BoxDecoration(
-      color: AppColors.white,
-      borderRadius: BorderRadius.circular(AppTheme.radius),
-      border: Border.all(color: AppColors.border),
-    );
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({required this.user});
 
-RoundedRectangleBorder _cardShape() => RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppTheme.radius),
-      side: const BorderSide(color: AppColors.border),
-    );
-
-class _SettingsTile extends StatelessWidget {
-  const _SettingsTile({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.iconColor = AppColors.primary,
-    this.titleColor = AppColors.textHeading,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-  final Color iconColor;
-  final Color titleColor;
+  final User? user;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(icon, color: iconColor, size: 18),
+    final photoUrl = user?.profilePicture;
+    final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
+    final initials = _initials(user?.name);
+
+    return Container(
+      width: 52,
+      height: 52,
+      decoration: const BoxDecoration(
+        color: Color(0xFFF0EEFF),
+        shape: BoxShape.circle,
       ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontFamily: 'Gilroy',
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: titleColor,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(
-          fontFamily: 'Gilroy',
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          color: AppColors.text,
-        ),
-      ),
-      trailing: const Icon(
-        Icons.chevron_right,
-        size: 20,
-        color: AppColors.text,
-      ),
-      onTap: onTap,
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      child: hasPhoto
+          ? Image.network(
+              photoUrl,
+              width: 52,
+              height: 52,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _InitialsText(initials: initials),
+            )
+          : _InitialsText(initials: initials),
     );
   }
 }
 
+class _InitialsText extends StatelessWidget {
+  const _InitialsText({required this.initials});
+  final String initials;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      initials,
+      style: const TextStyle(
+        fontFamily: 'Gilroy',
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: Color(0xFF5B3FD9),
+      ),
+    );
+  }
+}
+
+String _initials(String? name) {
+  final trimmed = (name ?? '').trim();
+  if (trimmed.isEmpty) return 'U';
+  final parts = trimmed.split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+  if (parts.length == 1) {
+    final first = parts.first;
+    return first.substring(0, first.length >= 2 ? 2 : 1).toUpperCase();
+  }
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+class _CardShell extends StatelessWidget {
+  const _CardShell({required this.child, this.padding});
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      padding: padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: child,
+    );
+  }
+}
+
+class _GroupTitle extends StatelessWidget {
+  const _GroupTitle(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontFamily: 'Gilroy',
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textHeading,
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = danger ? const Color(0xFFDC2626) : AppColors.textHeading;
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Gilroy',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ),
+            Icon(LucideIcons.chevronRight, size: 18, color: color),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.label,
+    this.value,
+    this.controller,
+    this.keyboardType,
+  });
+
+  final String label;
+  final String? value;
+  final TextEditingController? controller;
+  final TextInputType? keyboardType;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 96,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontFamily: 'Gilroy',
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppColors.text,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: controller != null
+                ? TextField(
+                    controller: controller,
+                    keyboardType: keyboardType,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontFamily: 'Gilroy',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textHeading,
+                    ),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      border: OutlineInputBorder(),
+                    ),
+                  )
+                : Text(
+                    value ?? '-',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontFamily: 'Gilroy',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textHeading,
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatDate(String raw) {
+  final dt = DateTime.tryParse(raw);
+  if (dt == null) return raw;
+  const months = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
+  final d = dt.toLocal();
+  return '${d.day} ${months[d.month - 1]} ${d.year}';
+}
+
+RoundedRectangleBorder _dialogShape() => RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: AppColors.border),
+    );
+
+BoxDecoration _cardDecoration() => BoxDecoration(
+      color: AppColors.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: AppColors.border),
+    );
 class _UbahPasswordDialog extends StatefulWidget {
   const _UbahPasswordDialog({
     required this.auth,
@@ -665,7 +830,7 @@ class _UbahPasswordDialogState extends State<_UbahPasswordDialog> {
       backgroundColor: AppColors.white,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      shape: _cardShape(),
+      shape: _dialogShape(),
       title: const Text(
         'Ubah Password',
         style: TextStyle(
@@ -899,7 +1064,7 @@ class _UbahEmailDialogState extends State<_UbahEmailDialog> {
       backgroundColor: AppColors.white,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      shape: _cardShape(),
+      shape: _dialogShape(),
       title: const Text(
         'Ubah Email',
         style: TextStyle(
@@ -1060,7 +1225,7 @@ class _HapusAkunDialogState extends State<_HapusAkunDialog> {
       backgroundColor: AppColors.white,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      shape: _cardShape(),
+      shape: _dialogShape(),
       title: const Text(
         'Hapus Akun?',
         style: TextStyle(

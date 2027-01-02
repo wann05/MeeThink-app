@@ -460,8 +460,8 @@ void main() {
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
-    // After navigating to Profil, AppBar should show 'Profil Saya'
-    expect(find.text('Profil Saya'), findsOneWidget);
+    // After navigating to Profil, screen should show 'Profil'
+    expect(find.text('Profil'), findsWidgets);
 
     await tester.ensureVisible(find.text('Keluar'));
     await tester.pump();

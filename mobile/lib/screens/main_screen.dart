@@ -29,7 +29,7 @@ import 'ruangan/ruangan_screen.dart';
 import 'ruangan/tinjauan_pesanan_screen.dart';
 import 'tiket/detail_tiket_screen.dart';
 import 'tiket/tiket_screen.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -113,11 +113,11 @@ class _MainScreenState extends State<MainScreen> {
   ];
 
   static const List<IconData> _icons = [
-    Icons.home_outlined,
-    Icons.meeting_room_outlined,
-    Icons.restaurant_menu_outlined,
-    Icons.confirmation_number_outlined,
-    Icons.person_outline,
+    LucideIcons.house,
+    LucideIcons.doorOpen,
+    LucideIcons.utensils,
+    LucideIcons.ticket,
+    LucideIcons.userRound,
   ];
 
   Widget _profil() {
@@ -576,17 +576,7 @@ class _MainScreenState extends State<MainScreen> {
           items: List.generate(
             _labels.length,
             (i) => BottomNavigationBarItem(
-              icon: i == 3
-                  ? SvgPicture.asset(
-                      'assets/icons/lucide-extended--ticket-percent-filled.svg',
-                      width: 22,
-                      height: 22,
-                      colorFilter: ColorFilter.mode(
-                        _index == i ? AppColors.brightPurple : AppColors.text,
-                        BlendMode.srcATop,
-                      ),
-                    )
-                  : Icon(_icons[i], size: 22),
+              icon: Icon(_icons[i], size: 22),
               label: _labels[i],
             ),
           ),
